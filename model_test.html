@@ -131,19 +131,20 @@ new FBXLoader().load("models/spider.fbx", (obj)=>{
   log(`매핑 뼈 ${wantNames.size}개 중 ${found}개 찾음 (정규화 매칭)`, found===wantNames.size?"ok":"err");
   if(miss.length) log(`못 찾은 뼈: ${miss.slice(0,12).join(", ")}${miss.length>12?" …":""}`, "err");
   log(`모델 크기≈${maxd.toFixed(0)} — 안 보이면 휠로 줌`);
-  log(`── 실제 FBX 뼈 이름 ──\n${Object.keys(bones).join(", ")}`);
   // 원본 FBX 애니메이션 수집 + 드롭다운
   clips=obj.animations||[];
   mixer=new THREE.AnimationMixer(obj);
+  const walk=clips.find(c=>/walk/i.test(c.name))||clips.find(c=>/attack/i.test(c.name))||clips[0];
+  if(walk){ trueAxis=extractAxes(walk); }   // Walk에서 각 뼈 "진짜 회전축" 추출
+  let flipped=0;
+  try{ flipped=orientAxesTuck(); }catch(e){ log("⚠ orientAxesTuck 오류: "+e.message, "err"); }
+  // ★ 중요 로그를 맨 위에 (뼈 리스트에 묻히지 않게)
+  log(`★ 진짜축 추출 ${Object.keys(trueAxis).length}개 ("${walk?walk.name:'-'}" 기준) · 웅크림 방향 통일 ${flipped}개 뒤집음`, "ok");
   log(`── FBX 애니메이션 ${clips.length}개 ──`, clips.length?"ok":"err");
   clips.forEach((c,i)=>{ log(`  [${i}] "${c.name}" · ${c.duration.toFixed(2)}s · ${c.tracks.length}트랙`);
     const o=document.createElement("option"); o.value=i; o.textContent=`${c.name} (${c.duration.toFixed(1)}s)`; csel.appendChild(o); });
-  // Walk(없으면 첫 클립)에서 각 뼈의 "진짜 회전축" 추출 → Direct 스칼라를 이 축으로 적용
-  const walk=clips.find(c=>/walk/i.test(c.name))||clips.find(c=>/attack/i.test(c.name))||clips[0];
-  if(walk){ trueAxis=extractAxes(walk); log(`진짜 회전축 추출: ${Object.keys(trueAxis).length}개 ("${walk.name}" 기준)`, Object.keys(trueAxis).length?"ok":"err"); }
-  const flipped=orientAxesTuck();   // 각 다리 축 부호를 "+ = 몸쪽·아래로 접힘"으로 통일
-  log(`웅크림 방향 통일: ${flipped}개 다리 부호 뒤집음`, "ok");
   apply();
+  log(`── (참고) 실제 FBX 뼈 이름 ──\n${Object.keys(bones).join(", ")}`);
 }, undefined, (err)=>{ log("FBX 로드 실패: "+err, "err"); });
 
 // 다리 끝(말단 자식 뼈)의 월드 좌표
