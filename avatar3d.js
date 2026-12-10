@@ -18,11 +18,12 @@ export async function createAvatar3D(canvas, animal, opts = {}) {
   const tint  = opts.tint ?? 0x5fd38a;
   const ghost = !!opts.ghost;
 
+  const cw = canvas.width, ch = canvas.height;   // 논리 CSS 크기 (버퍼 변경 전에 읽기)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
   renderer.setPixelRatio(devicePixelRatio);
-  renderer.setSize(canvas.width, canvas.height, false);
+  renderer.setSize(cw, ch, true);                // updateStyle=true → CSS도 cw×ch로 고정
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(45, canvas.width / canvas.height, 0.1, 100000);
+  const camera = new THREE.PerspectiveCamera(45, cw / ch, 0.1, 100000);
   scene.add(new THREE.AmbientLight(0xffffff, 0.9));
   const dl = new THREE.DirectionalLight(0xffffff, 0.9); dl.position.set(1, 2, 1); scene.add(dl);
 
