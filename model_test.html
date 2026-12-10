@@ -42,6 +42,11 @@
     <button data-map="XZY">Y↔Z</button>
     <button data-map="ZYX">X↔Z</button>
   </div>
+  <label>좌우 대칭 보정 (한쪽 다리만 반대로 굽으면)</label>
+  <div>
+    <button id="mirL">L측 반전</button>
+    <button id="mirR">R측 반전</button>
+  </div>
 
   <div id="log">로딩 중…</div>
 </div>
@@ -81,6 +86,7 @@ let jointMap={};      // jointId -> { axis, boneName }
 let targets=[];       // [{name,pose}]
 const flip={X:1,Y:1,Z:1};
 let axMap="XYZ";      // Unity축 → three축 재배치
+let mirrorL=false, mirrorR=false;   // 좌/우 한쪽만 부호 반전(거울상 리그 보정)
 
 // ── 데이터 + 엔진 + 목표 로드 ───────────────────────────────
 const J=p=>fetch(p).then(r=>r.json());
@@ -130,7 +136,11 @@ function apply(){
     const angDeg=(tgt.pose[jid] ?? 0) * amt;      // pose=Idle 기준 delta → amt로 rest→목표 보간
     const axName=applyAxis(jm.axis);
     const axis=AX[axName]||AX.X;
-    const q=new THREE.Quaternion().setFromAxisAngle(axis, angDeg*Math.PI/180*flip[axName]);
+    const side=/^l/i.test(jm.boneName)?"L":/^r/i.test(jm.boneName)?"R":"";
+    let sign=flip[axName];
+    if(side==="L"&&mirrorL)sign*=-1;
+    if(side==="R"&&mirrorR)sign*=-1;
+    const q=new THREE.Quaternion().setFromAxisAngle(axis, angDeg*Math.PI/180*sign);
     b.bone.quaternion.copy(b.rest).multiply(q);
   }
 }
@@ -140,6 +150,8 @@ for(const ax of ["X","Y","Z"]){ const el=document.getElementById("flip"+ax);
 for(const btn of document.querySelectorAll("[data-map]")){ btn.onclick=()=>{
   document.querySelectorAll("[data-map]").forEach(b=>b.classList.remove("on")); btn.classList.add("on");
   axMap=btn.dataset.map; apply(); }; }
+document.getElementById("mirL").onclick=(e)=>{ mirrorL=!mirrorL; e.target.classList.toggle("on",mirrorL); apply(); };
+document.getElementById("mirR").onclick=(e)=>{ mirrorR=!mirrorR; e.target.classList.toggle("on",mirrorR); apply(); };
 
 (function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene,camera); })();
 </script>
