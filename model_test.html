@@ -234,7 +234,10 @@ function apply(){
     const IDENT=new THREE.Quaternion();
     for(const [jid,jm] of Object.entries(jointMap)){
       const a=legAim[jm.boneName]; if(!a) continue;
-      const mag=Math.min(1, Math.abs(tgt.pose[jid] ?? 0)/60);   // 목표 크기 → 숙이는 정도
+      // 좌우 대칭: 거울쌍(l_*↔r_*) 숙임량을 평균 → 양쪽 같게
+      const mir = jid[0]==="l" ? "r"+jid.slice(1) : jid[0]==="r" ? "l"+jid.slice(1) : jid;
+      const pv=Math.abs(tgt.pose[jid] ?? 0), pm=Math.abs(tgt.pose[mir] ?? pv);
+      const mag=Math.min(1, ((pv+pm)/2)/60);   // 목표 크기(좌우 평균) → 숙이는 정도
       const qFull=new THREE.Quaternion().setFromUnitVectors(a.curDir, a.targetDir);
       const qAmt=new THREE.Quaternion().slerpQuaternions(IDENT, qFull, amt*mag);
       const restWorld=a.parentWQ.clone().multiply(a.rest);
