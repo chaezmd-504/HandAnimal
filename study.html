@@ -66,9 +66,13 @@
     </div>
     <div class="row">
       <div><canvas id="cam" width="320" height="240"></canvas><div class="legend">손 (좌우 각 4다리)</div></div>
+      <div id="tgtWrap">
+        <canvas id="avTarget" width="300" height="300"></canvas>
+        <div class="legend">목표 (회색)</div>
+      </div>
       <div>
-        <canvas id="avatar" width="440" height="360"></canvas>
-        <div class="legend">목표(회색) ↔ 현재(초록). 목표에 맞추면 자동으로 다음.</div>
+        <canvas id="avCur" width="300" height="300"></canvas>
+        <div class="legend">현재 (초록) — 목표에 맞추면 자동으로 다음</div>
       </div>
     </div>
     <div style="margin-top:10px">
@@ -95,12 +99,22 @@
   </div>
 </div>
 
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
 <script type="module">
 import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { createEngine, computeDOF, DOF_NAMES, HD, clip } from "./engine.js";
 import { pickTargets as _pickTargets, poseError as _poseError, scoreSurvey, pathRatio } from "./study_logic.js";
+import { createAvatar3D } from "./avatar3d.js";
 
-const SIM = new URLSearchParams(location.search).has("sim");
+const params = new URLSearchParams(location.search);
+const ANIMAL = (params.get("animal") || "spider").toLowerCase();
+const ANIMAL_KO = ANIMAL === "horse" ? "말" : "거미";
+const SIM = params.has("sim");
 if(SIM) document.getElementById("simpill").style.display="inline-block";
 const round2=v=>Math.round(v*100)/100;
 const $=id=>document.getElementById(id);
@@ -108,47 +122,20 @@ const $=id=>document.getElementById(id);
 // ───────── 데이터 로드 + 엔진 생성 ─────────
 let E=null;
 async function loadEngine(){
-  const [mapping,skeleton,poses,bone]=await Promise.all([
-    fetch("data/spider_mapping.json").then(r=>r.json()),
-    fetch("data/spider.json").then(r=>r.json()),
-    fetch("data/spider_poses.json").then(r=>r.json()),
-    fetch("data/bone_map_spider.json").then(r=>r.json())]);
+  const names=ANIMAL==="horse"
+    ? ["horse_mapping","horse","horse_poses","bone_map_horse"]
+    : ["spider_mapping","spider","spider_poses","bone_map_spider"];
+  const [mapping,skeleton,poses,bone]=await Promise.all(names.map(n=>fetch(`data/${n}.json`).then(r=>r.json())));
   E=createEngine({mapping,skeleton,poses,bone},{temperature:8.0});
 }
 
-// ───────── 렌더 ─────────
-const av=$("avatar"),ax=av.getContext("2d");
-const normJ=(j,v)=>{const rm=E.ROM[j];if(!rm)return .5;return clip((v-rm[0])/(rm[1]-rm[0]+1e-8),0,1);};
-function drawSpider(joints,ghost){
-  ax.clearRect(0,0,av.width,av.height);const cx=av.width/2,cy=av.height/2;
-  if(ghost) paintSpider(cx,cy,ghost,"rgba(150,160,170,.35)","rgba(130,140,150,.5)",2);
-  ax.fillStyle="#2a3f2a";ax.strokeStyle="#5fd38a";ax.lineWidth=2;
-  ax.beginPath();ax.ellipse(cx,cy,24,32,0,0,7);ax.fill();ax.stroke();
-  ax.beginPath();ax.ellipse(cx,cy-32,14,16,0,0,7);ax.fill();ax.stroke();
-  paintSpider(cx,cy,joints,"#9fe0b5","#5fd38a",3);
+// ───────── 3D 아바타 렌더 (avatar3d.js: 거미=aim / 말=진짜축) ─────────
+let avCur=null, avTarget=null;
+async function initAvatars(){
+  avCur    = await createAvatar3D($("avCur"),    ANIMAL, {tint:0x5fd38a});
+  avTarget = await createAvatar3D($("avTarget"), ANIMAL, {tint:0x9aa2ab, ghost:true});
 }
-function paintSpider(cx,cy,joints,legColor,jointColor,lw){
-  const SEG=[36,32,26];
-  const side=(legs,baseDeg,spread,sign)=>{
-    legs=[...legs].sort((a,b)=>a.segs[0]<b.segs[0]?-1:1);
-    legs.forEach((leg,i)=>{
-      const t=legs.length>1?i/(legs.length-1):.5;
-      let ang=(baseDeg+(t-.5)*spread)*Math.PI/180;
-      let px=cx+Math.cos(ang)*22,py=cy+Math.sin(ang)*28;
-      ax.strokeStyle=legColor;ax.lineWidth=lw;ax.lineCap="round";
-      for(let s=0;s<leg.segs.length;s++){
-        const n=normJ(leg.segs[s],joints[leg.segs[s]]??0);
-        ang+=sign*(n-.35)*1.4;
-        const nx=px+Math.cos(ang)*SEG[s],ny=py+Math.sin(ang)*SEG[s];
-        ax.beginPath();ax.moveTo(px,py);ax.lineTo(nx,ny);ax.stroke();
-        ax.fillStyle=jointColor;ax.beginPath();ax.arc(px,py,lw,0,7);ax.fill();
-        px=nx;py=ny;
-      }
-    });
-  };
-  side(E.LEGS.filter(l=>l.side==="left"),180,150,+1);
-  side(E.LEGS.filter(l=>l.side==="right"),0,150,-1);
-}
+function showTarget(on){ $("tgtWrap").classList.toggle("hide", !on); }
 
 // ───────── 손 입력원 (카메라 or 시뮬) ─────────
 const cam=$("cam"),cc=cam.getContext("2d");
@@ -186,10 +173,11 @@ async function detectHands(){
 // ───────── 실험 흐름 ─────────
 const ORDERS={P1:["direct","keyframe","blend"],P2:["keyframe","blend","direct"],P3:["blend","direct","keyframe"],
               P4:["direct","blend","keyframe"],P5:["keyframe","direct","blend"],P6:["blend","keyframe","direct"]};
+const A=ANIMAL_KO;
 const METHOD_INFO={
-  direct:{title:"Direct — 직접 제어",desc:"손가락 굴신이 거미 다리 관절에 선형으로 연속 매핑됩니다. 손을 움직이는 만큼 다리가 실시간으로 따라옵니다.",task:"회색 목표 자세에 현재(초록) 거미를 맞추세요. 일치하면 자동으로 다음 문항."},
-  keyframe:{title:"Keyframe — 포즈 블렌딩",desc:"미리 정의된 거미 포즈들 중, 지금 손 모양과 가장 가까운 포즈들이 가중 혼합되어 나타납니다.",task:"회색 목표 자세에 현재(초록) 거미를 맞추세요. 일치하면 자동으로 다음 문항."},
-  blend:{title:"Blend — 동적 보행",desc:"손을 움직인 '양'이 보행 사이클의 재생 속도가 됩니다. 손을 바삐 움직이면 빠르게 걷고, 멈추면 정지합니다.",task:"20초 동안 자유롭게 손을 움직여 거미를 걷게 해보세요. 목표는 없습니다."}
+  direct:{title:"Direct — 직접 제어",desc:`손가락 굴신이 ${A} 관절에 선형으로 연속 매핑됩니다. 손을 움직이는 만큼 ${A}이(가) 실시간으로 따라옵니다.`,task:`회색 목표 자세에 현재(초록) ${A}을(를) 맞추세요. 일치하면 자동으로 다음 문항.`},
+  keyframe:{title:"Keyframe — 포즈 블렌딩",desc:`미리 정의된 ${A} 포즈들 중, 지금 손 모양과 가장 가까운 포즈들이 가중 혼합되어 나타납니다.`,task:`회색 목표 자세에 현재(초록) ${A}을(를) 맞추세요. 일치하면 자동으로 다음 문항.`},
+  blend:{title:"Blend — 동적 보행",desc:"손을 움직인 '양'이 보행 사이클의 재생 속도가 됩니다. 손을 바삐 움직이면 빠르게 걷고, 멈추면 정지합니다.",task:`20초 동안 자유롭게 손을 움직여 ${A}을(를) 걷게 해보세요. 목표는 없습니다.`}
 };
 const N_TRIALS=3, ERR_THRESH=0.13, HOLD_MS=600, BLEND_SECS=20;
 
@@ -256,14 +244,15 @@ async function loop(){
     else joints=E.transformBlend(hands);
     joints=smoothJoints(joints);   // 관절 출력 2차 EMA (main.py 동일)
     if(state.method==="blend"){
-      drawSpider(joints,null);
+      showTarget(false); avCur.setJoints(joints);
       $("taskMsg").textContent=(state.handCount||0)<1?"⚠ 손이 보이지 않습니다":"손을 움직여 걷게 하세요";
       const el=(performance.now()-state.blendStart)/1000;
       $("errPct").textContent=Math.min(BLEND_SECS,el|0)+"s / "+BLEND_SECS+"s";
       $("errFill").style.width=Math.min(100,el/BLEND_SECS*100)+"%";
       if(el>=BLEND_SECS){state.running=false;state.trials.push({method:"blend",target:"-",time_s:BLEND_SECS,matched:1,reached:"",min_err:"",path_ratio:""});endMethodTask();return;}
     }else{
-      const tgt=state.targets[state.ti].pose;drawSpider(joints,tgt);
+      const tgt=state.targets[state.ti].pose;
+      showTarget(true); avCur.setJoints(joints); avTarget.setJoints(tgt);
       if(E.BILATERAL&&(state.handCount||0)<2)$("taskMsg").textContent="⚠ 양손이 모두 화면에 보이게 하세요";
       else if(!state.belowSince)$("taskMsg").textContent="목표 자세에 맞추세요";
       const err=poseError(joints,tgt);const match=1-clip(err/0.5,0,1);
@@ -282,7 +271,7 @@ async function loop(){
 // ── 설문 (SUS 10 / NASA-TLX 6 / 임베디먼트 4) ──
 const SUS=["이 방식을 자주 쓰고 싶다","불필요하게 복잡했다","사용하기 쉬웠다","도움 없이는 쓰기 어려웠을 것이다","기능들이 잘 통합돼 있었다","일관성이 없었다","대부분 금방 익힐 것이다","쓰기에 매우 번거로웠다","자신 있게 사용했다","쓰기 전 배울 게 많았다"];
 const TLX=["정신적 요구","신체적 요구","시간적 압박","수행 성취도(낮을수록 잘함)","노력","좌절감"];
-const EMB=["거미 다리가 내 손의 일부처럼 느껴졌다","내 동작이 거미를 움직인다고 느꼈다","거미가 내 의도대로 반응했다","거미의 움직임이 어색했다(역채점)"];
+const EMB=[`${ANIMAL_KO} 몸이 내 손의 일부처럼 느껴졌다`,`내 동작이 ${ANIMAL_KO}을(를) 움직인다고 느꼈다`,`${ANIMAL_KO}이(가) 내 의도대로 반응했다`,`${ANIMAL_KO}의 움직임이 어색했다(역채점)`];
 function buildSurvey(){
   const f=$("surveyForm");f.innerHTML="";
   const block=(title,items,lo,hi)=>{
@@ -346,6 +335,9 @@ async function boot(){
   $("wstatus").textContent="데이터·모델 로딩 중…";
   try{ await loadEngine(); }
   catch(e){ throw new Error("데이터(JSON) 로딩 실패 — data/ 폴더와 서버 구동을 확인하세요. ("+e.message+")"); }
+  $("wstatus").textContent="3D 아바타 로딩 중…";
+  try{ await initAvatars(); }
+  catch(e){ throw new Error("3D 아바타(FBX) 로딩 실패 — models/ 폴더를 확인하세요. ("+e.message+")"); }
   if(!SIM){
     $("wstatus").textContent="손 인식 모델 로딩 중… (처음엔 수 초 걸릴 수 있어요)";
     try{
