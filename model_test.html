@@ -98,6 +98,7 @@ let axMap="XYZ";      // Unity축 → three축 재배치
 let mirrorL=false, mirrorR=false;   // 좌/우 한쪽만 부호 반전(거울상 리그 보정)
 let mixer=null, clips=[], curClip=null, curAction=null;   // 원본 FBX 애니메이션 재생용
 let trueAxis={}, useTrueAxis=true;   // Walk에서 추출한 뼈별 진짜 회전축 / 정축 토글
+let bodyCenter=new THREE.Vector3();  // 몸 중심(웅크림 방향 부호 통일용)
 
 // ── 데이터 + 엔진 + 목표 로드 ───────────────────────────────
 const J=p=>fetch(p).then(r=>r.json());
@@ -117,6 +118,7 @@ new FBXLoader().load("models/spider.fbx", (obj)=>{
   scene.add(obj);
   // 바운딩박스로 카메라 맞춤
   const box=new THREE.Box3().setFromObject(obj); const size=box.getSize(new THREE.Vector3()); const ctr=box.getCenter(new THREE.Vector3());
+  bodyCenter.copy(ctr);
   const maxd=Math.max(size.x,size.y,size.z)||1;
   controls.target.copy(ctr); camera.position.set(ctr.x+maxd*1.2, ctr.y+maxd*0.6, ctr.z+maxd*1.6); controls.update();
   // 뼈 수집 + rest 저장
@@ -139,8 +141,33 @@ new FBXLoader().load("models/spider.fbx", (obj)=>{
   // Walk(없으면 첫 클립)에서 각 뼈의 "진짜 회전축" 추출 → Direct 스칼라를 이 축으로 적용
   const walk=clips.find(c=>/walk/i.test(c.name))||clips.find(c=>/attack/i.test(c.name))||clips[0];
   if(walk){ trueAxis=extractAxes(walk); log(`진짜 회전축 추출: ${Object.keys(trueAxis).length}개 ("${walk.name}" 기준)`, Object.keys(trueAxis).length?"ok":"err"); }
+  const flipped=orientAxesTuck();   // 각 다리 축 부호를 "+ = 몸쪽·아래로 접힘"으로 통일
+  log(`웅크림 방향 통일: ${flipped}개 다리 부호 뒤집음`, "ok");
   apply();
 }, undefined, (err)=>{ log("FBX 로드 실패: "+err, "err"); });
+
+// 다리 끝(말단 자식 뼈)의 월드 좌표
+function tipOf(bone){ let c=bone; for(let i=0;i<4;i++){ const ch=c.children.find(x=>x.isBone); if(!ch)break; c=ch; } return c.getWorldPosition(new THREE.Vector3()); }
+// 각 다리의 진짜축 부호를 통일: +각도로 돌렸을 때 다리 끝이 "아래로(-Y) + 몸 중심으로(수평거리↓)" 가도록
+function orientAxesTuck(){
+  let flipped=0;
+  for(const jm of Object.values(jointMap)){
+    const rec=bonesNorm[norm(jm.boneName)]; const ax=trueAxis[norm(jm.boneName)];
+    if(!rec||!ax) continue;
+    rec.bone.updateWorldMatrix(true,true);
+    const p0=tipOf(rec.bone);
+    const q=new THREE.Quaternion().setFromAxisAngle(ax, 12*Math.PI/180);
+    rec.bone.quaternion.copy(rec.rest).multiply(q); rec.bone.updateWorldMatrix(false,true);
+    const p1=tipOf(rec.bone);
+    rec.bone.quaternion.copy(rec.rest); rec.bone.updateWorldMatrix(false,true);  // 복원
+    const dY=p1.y-p0.y;   // 아래로 가면 음수(좋음)
+    const r0=Math.hypot(p0.x-bodyCenter.x,p0.z-bodyCenter.z), r1=Math.hypot(p1.x-bodyCenter.x,p1.z-bodyCenter.z);
+    const dR=r1-r0;       // 몸쪽으로 가면 음수(좋음)
+    const tuckScore=dY+dR*0.5;   // 음수면 +각도가 이미 웅크림 방향
+    if(tuckScore>0){ ax.multiplyScalar(-1); flipped++; }   // 양수면 부호 뒤집어 +를 웅크림으로
+  }
+  return flipped;
+}
 
 // 클립에서 각 뼈의 주된 회전축(bone-local 단위벡터) 추출: 첫 프레임 대비 최대 각도 delta 의 축
 function extractAxes(clip){
