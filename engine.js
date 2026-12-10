@@ -1,0 +1,133 @@
+// engine.js — 파이썬 mapping_engine.py / keyframe_engine.py 의 JS 포팅 (단일 진실 원천)
+// 앱(study.html)과 parity 테스트(tests/parity_test.mjs)가 동일 코드를 사용한다.
+
+export const HAND_DOFS=[
+ {name:"wrist_flex",min:-70,max:70,rest:0},{name:"wrist_dev",min:-25,max:25,rest:0},{name:"wrist_rot",min:-90,max:90,rest:0},
+ {name:"thumb_cmc",min:0,max:60,rest:20},{name:"thumb_abd",min:0,max:70,rest:15},{name:"thumb_mcp",min:0,max:60,rest:20},{name:"thumb_ip",min:0,max:80,rest:15},
+ {name:"index_mcp",min:0,max:90,rest:10},{name:"index_pip",min:0,max:110,rest:10},{name:"index_dip",min:0,max:90,rest:10},
+ {name:"middle_mcp",min:0,max:90,rest:10},{name:"middle_pip",min:0,max:110,rest:10},{name:"middle_dip",min:0,max:90,rest:10},
+ {name:"ring_mcp",min:0,max:90,rest:10},{name:"ring_pip",min:0,max:110,rest:10},{name:"ring_dip",min:0,max:90,rest:10},
+ {name:"pinky_cmc",min:0,max:30,rest:5},{name:"pinky_mcp",min:0,max:80,rest:10},{name:"pinky_pip",min:0,max:100,rest:10},{name:"pinky_dip",min:0,max:80,rest:10}];
+export const DOF_NAMES=HAND_DOFS.map(d=>d.name);
+export const HD=Object.fromEntries(HAND_DOFS.map(d=>[d.name,d]));
+export const DOF_IDX=Object.fromEntries(DOF_NAMES.map((n,i)=>[n,i]));
+
+const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:(a.z||0)-(b.z||0)});
+const dot=(a,b)=>a.x*b.x+a.y*b.y+(a.z||0)*(b.z||0);
+const vnorm=a=>Math.hypot(a.x,a.y,(a.z||0));
+const cross=(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x});
+export const clip=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const round2=v=>Math.round(v*100)/100;
+function bendAngle(p1,p2,p3){const v1=sub(p1,p2),v2=sub(p3,p2),n1=vnorm(v1),n2=vnorm(v2);if(n1===0||n2===0)return 0;return Math.acos(clip(dot(v1,v2)/(n1*n2),-1,1))*180/Math.PI;}
+function palmLocal3D(lm){const o=lm[0];const vx0=sub(lm[5],o);const xl=vnorm(vx0);if(xl<1e-8)return lm;const vx={x:vx0.x/xl,y:vx0.y/xl,z:vx0.z/xl};let vz=cross(sub(lm[5],o),sub(lm[17],o));const zl=vnorm(vz);if(zl<1e-8)return lm;vz={x:vz.x/zl,y:vz.y/zl,z:vz.z/zl};const vy=cross(vz,vx);return lm.map(p=>{const d=sub(p,o);return{x:dot(vx,d),y:dot(vy,d),z:dot(vz,d)};});}
+function imgPalmLocal2D(img){const o=img[0];let vx=sub(img[5],o);const xl=Math.hypot(vx.x,vx.y);if(xl<1e-8)return img.map(p=>({x:p.x,y:p.y,z:0}));vx={x:vx.x/xl,y:vx.y/xl};const vy={x:-vx.y,y:vx.x};return img.map(p=>{const dx=p.x-o.x,dy=p.y-o.y;return{x:vx.x*dx+vx.y*dy,y:vy.x*dx+vy.y*dy,z:0};});}
+
+// MediaPipe 랜드마크 → 20-DOF (hand_tracker.compute_dof_angles 포팅)
+export function computeDOF(world,img){
+  const r={};
+  const vIdx=sub(world[5],world[0]),vPnk=sub(world[17],world[0]);let pn=cross(vIdx,vPnk);const nl=vnorm(pn);if(nl>1e-8){pn={x:pn.x/nl,y:pn.y/nl,z:pn.z/nl};}
+  r.wrist_flex=clip(Math.asin(clip(pn.y,-1,1))*180/Math.PI*(70/90),-70,70);
+  r.wrist_dev=clip(Math.asin(clip(pn.x,-1,1))*180/Math.PI*(25/90),-25,25);
+  const vs={x:world[5].x-world[17].x,y:world[5].y-world[17].y};
+  r.wrist_rot=clip(Math.atan2(-vs.y,vs.x)*180/Math.PI,-90,90);
+  const c3=palmLocal3D(world);
+  r.thumb_cmc=clip(180-bendAngle(c3[0],c3[1],c3[2]),0,60);r.thumb_abd=clip(bendAngle(c3[5],c3[0],c3[1]),0,70);
+  r.thumb_mcp=clip(180-bendAngle(c3[1],c3[2],c3[3]),0,60);r.thumb_ip=clip(180-bendAngle(c3[2],c3[3],c3[4]),0,80);
+  const c2=imgPalmLocal2D(img);
+  r.index_mcp=clip(180-bendAngle(c2[0],c2[5],c2[6]),0,90);r.index_pip=clip(180-bendAngle(c2[5],c2[6],c2[7]),0,110);r.index_dip=clip(180-bendAngle(c2[6],c2[7],c2[8]),0,90);
+  r.middle_mcp=clip(180-bendAngle(c2[0],c2[9],c2[10]),0,90);r.middle_pip=clip(180-bendAngle(c2[9],c2[10],c2[11]),0,110);r.middle_dip=clip(180-bendAngle(c2[10],c2[11],c2[12]),0,90);
+  r.ring_mcp=clip(180-bendAngle(c2[0],c2[13],c2[14]),0,90);r.ring_pip=clip(180-bendAngle(c2[13],c2[14],c2[15]),0,110);r.ring_dip=clip(180-bendAngle(c2[14],c2[15],c2[16]),0,90);
+  r.pinky_cmc=clip(180-bendAngle(c2[13],c2[17],c2[18]),0,30);r.pinky_mcp=clip(180-bendAngle(c2[0],c2[17],c2[18]),0,80);r.pinky_pip=clip(180-bendAngle(c2[17],c2[18],c2[19]),0,100);r.pinky_dip=clip(180-bendAngle(c2[18],c2[19],c2[20]),0,80);
+  const PK=1.5,DK=0.8;
+  for(const fn of ["index","middle","ring","pinky"]){const f=r[fn+"_mcp"]*0.55+r[fn+"_pip"]/PK*0.30+r[fn+"_dip"]/DK*0.15;r[fn+"_mcp"]=clip(f,0,90);r[fn+"_pip"]=clip(f*PK,0,110);r[fn+"_dip"]=clip(f*DK,0,90);}
+  return r;
+}
+
+export const dofVec=d=>DOF_NAMES.map(n=>+(d?.[n]??0));
+export function softmax(x){const m=Math.max(...x);const e=x.map(v=>Math.exp(v-m));const s=e.reduce((a,b)=>a+b,0);return e.map(v=>v/s);}
+
+// data = {mapping, skeleton, poses, bone}  (각 JSON 파싱 결과)
+export function createEngine(data,{temperature=8.0}={}){
+  const MAP=data.mapping, SKEL=data.skeleton, POSES=data.poses, BONE=data.bone||{};
+  const ROM=Object.fromEntries((SKEL.joints||[]).map(j=>[j.id,[j.min_angle,j.max_angle]]));
+  const BILATERAL=MAP.mode==="bilateral"||Object.values(MAP.mapping).some(i=>i.hand);
+  const refH=MAP.reference_pose_H, refA0=MAP.reference_pose_A;
+
+  const MAPPED=[], LEGS=[];
+  for(const[jid,info]of Object.entries(MAP.mapping)){
+    const segs=[jid,...(info.chain_followers||[]).map(f=>f.id)];
+    LEGS.push({side:info.hand||"right",segs});
+    for(const j of segs) if(!MAPPED.includes(j)) MAPPED.push(j);
+  }
+
+  function recenter(base){
+    const A={...base};
+    const proj=(jid,hn)=>{if(ROM[jid]){const[a,b]=ROM[jid];A[jid]=round2(a+hn*(b-a));}};
+    for(const[jid,info]of Object.entries(MAP.mapping)){
+      const hd=HD[info.hand_dof_name];if(!hd)continue;const hand=info.hand||"right";
+      const src=BILATERAL?refH[hand]:refH;const href=(src&&info.hand_dof_name in src)?src[info.hand_dof_name]:hd.rest;
+      let hn=clip((href-hd.min)/(hd.max-hd.min+1e-8),0,1);
+      proj(jid,hn);for(const f of(info.chain_followers||[]))proj(f.id,hn);
+    }
+    return A;
+  }
+  const refA=recenter(refA0);
+
+  // Direct (mapping_engine.transform_bilateral + transform_clamped)
+  function transformDirect(hands,refAUsed=refA){
+    const res={};
+    for(const[jid,info]of Object.entries(MAP.mapping)){
+      const hand=info.hand||"right",dof=info.hand_dof_name,scale=info.scale_factor,aRef=refAUsed[jid]||0;
+      const dd=BILATERAL?hands[hand]:(hands.right||hands.left);let primary;
+      if(!dd||!Object.keys(dd).length){primary=round2(aRef);}
+      else{const hCur=dd[dof]||0;const src=BILATERAL?refH[hand]:refH;const hRef=(src&&dof in src)?src[dof]:hCur;
+        let delta=hCur-hRef;const DZ=5;if(Math.abs(delta)<DZ)delta=0;else delta-=DZ*(delta>0?1:-1);primary=round2(aRef+delta*scale);}
+      res[jid]=primary;const d2=primary-(refAUsed[jid]||0);
+      for(const f of(info.chain_followers||[]))res[f.id]=round2((refAUsed[f.id]||0)+d2*f.ratio);
+    }
+    for(const j in res){const rm=ROM[j];if(rm)res[j]=clip(res[j],rm[0],rm[1]);}
+    return res;
+  }
+
+  // Keyframe (keyframe_engine._build_keyframes + _blend)  — 전체 20-DOF 거리 (파이썬 _blend 와 동일)
+  const TRIGGERS=POSES.map(pose=>{
+    const tl=dofVec(BILATERAL?refH.left:refH), tr=dofVec(BILATERAL?refH.right:refH);
+    for(const[jid,info]of Object.entries(MAP.mapping)){
+      const aRef=+(refA0[jid]??0);const raw=pose[jid];
+      let aVal; if(raw&&typeof raw==="object"){aVal=[raw.x||0,raw.y||0,raw.z||0].reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0);}else{aVal=+(raw??aRef);}
+      const scale=+info.scale_factor;const dof=info.hand_dof_name;const hand=info.hand||"right";
+      if(Math.abs(scale)<1e-6||DOF_IDX[dof]==null)continue;
+      const src=BILATERAL?refH[hand]:refH;const refh=+(src?.[dof]??0);const hVal=refh+(aVal-aRef)/scale;const idx=DOF_IDX[dof];
+      if(hand==="left")tl[idx]=hVal;else tr[idx]=hVal;
+    }
+    return{left:tl,right:tr};
+  });
+  function l2full(a,b){let s=0;for(let i=0;i<a.length;i++){const d=a[i]-b[i];s+=d*d;}return Math.sqrt(s);}
+  function poseScalar(pose,jid){const raw=pose[jid];if(raw&&typeof raw==="object")return [raw.x||0,raw.y||0,raw.z||0].reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0);return +(raw??0);}
+  function transformKeyframe(hands){
+    const hl=dofVec(hands.left||{}),hr=dofVec(hands.right||{});
+    const dist=TRIGGERS.map(t=>BILATERAL?(l2full(hl,t.left)+l2full(hr,t.right)):l2full(hr,t.right));
+    const w=softmax(dist.map(d=>-d*temperature));
+    const res={};for(const j of MAPPED){let v=0;for(let i=0;i<POSES.length;i++)v+=w[i]*poseScalar(POSES[i],j);res[j]=round2(v);}
+    return res;
+  }
+
+  // Blend (keyframe_engine.transform_sequential — Walk cursor)
+  const WALK=POSES.filter(po=>po._anim==="Walk").sort((a,b)=>a._frame-b._frame);
+  let seqCursor=0,seqPrev=null,seqEma=0;
+  function resetBlend(){seqCursor=0;seqPrev=null;seqEma=0;}
+  function transformBlend(hands,{gain=0.02,speedEma=0.25}={}){
+    const n=WALK.length;if(!n)return{};
+    const vec=dofVec(hands.left||{}).concat(dofVec(hands.right||{}));
+    let speed=0;if(seqPrev&&seqPrev.length===vec.length){let s=0;for(let i=0;i<vec.length;i++){const d=vec[i]-seqPrev[i];s+=d*d;}speed=Math.sqrt(s);}
+    seqPrev=vec;seqEma=speedEma*speed+(1-speedEma)*seqEma;seqCursor=(seqCursor+gain*seqEma)%n;
+    const lo=Math.floor(seqCursor),hi=Math.min(lo+1,n-1),t=seqCursor-lo;
+    // Python get_sequential_pose 의 _short(Euler 최단경로) 와 동일: (b-a+180) floor-mod 360 -180
+    const sp=(a,b)=>{const d=(((b-a+180)%360)+360)%360-180;return a+d*t;};
+    const res={};for(const j of MAPPED){const a=poseScalar(WALK[lo],j),b=poseScalar(WALK[hi],j);res[j]=round2(sp(a,b));}
+    return res;
+  }
+
+  return {ROM,MAPPED,LEGS,POSES,WALK,refH,refA0,refA,BILATERAL,
+          recenter,transformDirect,transformKeyframe,transformBlend,resetBlend};
+}

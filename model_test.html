@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>거미 3D 모델 리깅 테스트</title>
+<style>
+  body{margin:0;background:#15171a;color:#e8eaed;font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;}
+  #c{width:100vw;height:100vh;display:block;}
+  .panel{position:fixed;top:0;left:0;max-width:340px;max-height:100vh;overflow:auto;
+    background:rgba(20,22,26,.92);padding:14px 16px;font-size:13px;line-height:1.5;border-right:1px solid #2b2f35;}
+  h1{font-size:15px;margin:0 0 8px;}
+  label{display:block;margin:10px 0 3px;color:#9aa2ab;font-size:12px;}
+  select,input[type=range]{width:100%;}
+  button{margin:4px 4px 0 0;padding:5px 9px;background:#2b2f35;color:#e8eaed;border:1px solid #3a3f46;border-radius:6px;cursor:pointer;font-size:12px;}
+  button.on{background:#1f5fa6;border-color:#1f5fa6;}
+  #log{margin-top:10px;font-family:ui-monospace,monospace;font-size:11px;color:#9aa2ab;white-space:pre-wrap;}
+  .ok{color:#27ae60;} .err{color:#e06c6c;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel">
+  <h1>🕷️ 거미 3D 리깅 테스트</h1>
+  <div>마우스 드래그=회전, 휠=줌</div>
+
+  <label>목표 포즈</label>
+  <select id="tsel"></select>
+
+  <label>포즈 세기 (0=기본자세 → 1=목표)</label>
+  <input type="range" id="amt" min="0" max="1" step="0.02" value="0">
+
+  <label>회전 축 부호 뒤집기 (방향 틀리면 눌러보기)</label>
+  <div>
+    <button id="flipX">X 반전</button>
+    <button id="flipY">Y 반전</button>
+    <button id="flipZ">Z 반전</button>
+  </div>
+  <label>축 교환 (Unity축 → three축이 다르면)</label>
+  <div>
+    <button data-map="XYZ" class="on">X→X Y→Y Z→Z</button>
+    <button data-map="XZY">Y↔Z</button>
+    <button data-map="ZYX">X↔Z</button>
+  </div>
+
+  <div id="log">로딩 중…</div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createEngine } from "./engine.js";
+import { pickTargets } from "./study_logic.js";
+
+const log = (m, cls="") => { const d=document.getElementById("log"); d.innerHTML += `\n${cls?`<span class="${cls}">${m}</span>`:m}`; };
+const AX = { X:new THREE.Vector3(1,0,0), Y:new THREE.Vector3(0,1,0), Z:new THREE.Vector3(0,0,1) };
+
+// ── three 기본 셋업 ─────────────────────────────────────────
+const canvas=document.getElementById("c");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(devicePixelRatio);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x15171a);
+const camera=new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100000);
+const controls=new OrbitControls(camera, canvas);
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+const dir=new THREE.DirectionalLight(0xffffff, 1.0); dir.position.set(1,2,1); scene.add(dir);
+function resize(){ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+// ── 상태 ────────────────────────────────────────────────────
+let bones={}, bonesNorm={};   // boneName -> {bone,rest}; bonesNorm 은 정규화키(점·대소문자 무시) 매칭용
+const norm = s => (s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+let jointMap={};      // jointId -> { axis, boneName }
+let targets=[];       // [{name,pose}]
+const flip={X:1,Y:1,Z:1};
+let axMap="XYZ";      // Unity축 → three축 재배치
+
+// ── 데이터 + 엔진 + 목표 로드 ───────────────────────────────
+const J=p=>fetch(p).then(r=>r.json());
+const [mapping,skeleton,poses,bone]=await Promise.all([
+  J("data/spider_mapping.json"),J("data/spider.json"),J("data/spider_poses.json"),J("data/bone_map_spider.json")]);
+const E=createEngine({mapping,skeleton,poses,bone},{temperature:8});
+targets=pickTargets(E, 3);
+for(const [jid,info] of Object.entries(bone.joint_map||{})){
+  jointMap[jid]={ axis:(info.axis||"X").toUpperCase(), boneName:(info.unity_path||"").split("/").pop() };
+}
+const tsel=document.getElementById("tsel");
+targets.forEach((t,i)=>{const o=document.createElement("option");o.value=i;o.textContent=t.name;tsel.appendChild(o);});
+
+// ── FBX 로드 ────────────────────────────────────────────────
+new FBXLoader().load("models/spider.fbx", (obj)=>{
+  scene.add(obj);
+  // 바운딩박스로 카메라 맞춤
+  const box=new THREE.Box3().setFromObject(obj); const size=box.getSize(new THREE.Vector3()); const ctr=box.getCenter(new THREE.Vector3());
+  const maxd=Math.max(size.x,size.y,size.z)||1;
+  controls.target.copy(ctr); camera.position.set(ctr.x+maxd*1.2, ctr.y+maxd*0.6, ctr.z+maxd*1.6); controls.update();
+  // 뼈 수집 + rest 저장
+  let found=0, miss=[];
+  obj.traverse(o=>{ if(o.isBone||o.type==="Bone"){ const rec={bone:o, rest:o.quaternion.clone()}; bones[o.name]=rec; bonesNorm[norm(o.name)]=rec; } });
+  const wantNames=new Set(Object.values(jointMap).map(j=>j.boneName));
+  for(const n of wantNames){ if(bonesNorm[norm(n)]) found++; else miss.push(n); }
+  document.getElementById("log").innerHTML="";
+  log(`FBX 로드 OK. 뼈 총 ${Object.keys(bones).length}개`, "ok");
+  log(`매핑 뼈 ${wantNames.size}개 중 ${found}개 찾음 (정규화 매칭)`, found===wantNames.size?"ok":"err");
+  if(miss.length) log(`못 찾은 뼈: ${miss.slice(0,12).join(", ")}${miss.length>12?" …":""}`, "err");
+  log(`모델 크기≈${maxd.toFixed(0)} — 안 보이면 휠로 줌`);
+  log(`── 실제 FBX 뼈 이름 ──\n${Object.keys(bones).join(", ")}`);
+  apply();
+}, undefined, (err)=>{ log("FBX 로드 실패: "+err, "err"); });
+
+// ── 포즈 적용 ───────────────────────────────────────────────
+function applyAxis(name){ // Unity축 교환
+  if(axMap==="XZY") return name==="Y"?"Z":name==="Z"?"Y":name;
+  if(axMap==="ZYX") return name==="X"?"Z":name==="Z"?"X":name;
+  return name;
+}
+function apply(){
+  if(!Object.keys(bones).length) return;
+  const amt=+document.getElementById("amt").value;
+  const tgt=targets[+tsel.value||0]; if(!tgt) return;
+  for(const [jid,jm] of Object.entries(jointMap)){
+    const b=bonesNorm[norm(jm.boneName)]; if(!b) continue;
+    const angDeg=(tgt.pose[jid] ?? 0) * amt;      // pose=Idle 기준 delta → amt로 rest→목표 보간
+    const axName=applyAxis(jm.axis);
+    const axis=AX[axName]||AX.X;
+    const q=new THREE.Quaternion().setFromAxisAngle(axis, angDeg*Math.PI/180*flip[axName]);
+    b.bone.quaternion.copy(b.rest).multiply(q);
+  }
+}
+tsel.onchange=apply; document.getElementById("amt").oninput=apply;
+for(const ax of ["X","Y","Z"]){ const el=document.getElementById("flip"+ax);
+  el.onclick=()=>{ flip[ax]*=-1; el.classList.toggle("on", flip[ax]<0); apply(); }; }
+for(const btn of document.querySelectorAll("[data-map]")){ btn.onclick=()=>{
+  document.querySelectorAll("[data-map]").forEach(b=>b.classList.remove("on")); btn.classList.add("on");
+  axMap=btn.dataset.map; apply(); }; }
+
+(function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene,camera); })();
+</script>
+</body>
+</html>

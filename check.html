@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실험 전 사전 점검</title>
+<style>
+  :root{--bg:#0f1216;--panel:#171b21;--line:#272c34;--fg:#e8eaed;--mut:#9aa2ab;--ok:#5fd38a;--err:#f08a8a;--wait:#f0d36a;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;}
+  .wrap{max-width:760px;margin:0 auto;padding:20px;}
+  h1{font-size:1.2rem;margin:0 0 4px;}
+  .sub{color:var(--mut);font-size:.85rem;margin:0 0 16px;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;}
+  .check{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:.95rem;border-bottom:1px solid var(--line);}
+  .check:last-child{border-bottom:0;}
+  .dot{width:16px;height:16px;border-radius:50%;background:#3a3f48;flex:0 0 auto;}
+  .dot.ok{background:var(--ok);} .dot.err{background:var(--err);} .dot.wait{background:var(--wait);}
+  .check small{color:var(--mut);margin-left:auto;font-size:.8rem;}
+  canvas{display:block;border-radius:8px;background:#000;margin-top:8px;}
+  #cam{transform:scaleX(-1);}
+  button{background:#1f5fa6;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:.95rem;cursor:pointer;}
+  button:disabled{opacity:.45;cursor:default;}
+  .verdict{font-size:1.05rem;font-weight:600;padding:12px;border-radius:8px;text-align:center;margin-top:6px;}
+  .verdict.ok{background:#15311f;color:var(--ok);} .verdict.bad{background:#311515;color:var(--err);} .verdict.wait{background:#312b15;color:var(--wait);}
+  a{color:#6fa8e6;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>실험 전 사전 점검 🕵️</h1>
+  <p class="sub">본 실험 시작 전, 카메라와 손 인식이 잘 되는지 10초 만에 확인합니다. 손 영상은 <b>브라우저 안에서만</b> 처리되며 저장·전송되지 않습니다.</p>
+
+  <div class="panel">
+    <div class="check"><span class="dot" id="d_ctx"></span> <span>보안 연결(https/localhost)</span> <small id="s_ctx"></small></div>
+    <div class="check"><span class="dot" id="d_data"></span> <span>실험 데이터 로드</span> <small id="s_data"></small></div>
+    <div class="check"><span class="dot" id="d_model"></span> <span>손 인식 모델 로드</span> <small id="s_model"></small></div>
+    <div class="check"><span class="dot" id="d_cam"></span> <span>카메라 권한</span> <small id="s_cam"></small></div>
+    <div class="check"><span class="dot" id="d_hands"></span> <span>양손 인식 (둘 다 보이게)</span> <small id="s_hands"></small></div>
+  </div>
+
+  <div class="panel">
+    <button id="start">점검 시작</button>
+    <div class="verdict wait" id="verdict" style="display:none"></div>
+    <canvas id="cam" width="360" height="270" style="display:none"></canvas>
+  </div>
+
+  <p class="sub">문제가 있으면: 주소창의 카메라 아이콘에서 <b>허용</b> · 밝은 곳에서 양손을 화면 안에 · 다른 화상 앱 종료 후 재시도.
+     모두 초록불이면 <b>본 실험(study.html)</b>을 진행하세요.</p>
+</div>
+
+<script type="module">
+import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+import { createEngine, computeDOF } from "./engine.js";
+
+const $=id=>document.getElementById(id);
+const set=(id,cls,msg)=>{$("d_"+id).className="dot "+cls;if(msg!=null)$("s_"+id).textContent=msg;};
+const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+
+let landmarker=null,video=null,cam=$("cam"),cc=cam.getContext("2d"),lastT=-1,twoHandsSeen=false,running=false;
+
+async function loadData(){
+  const [mapping,skeleton,poses,bone]=await Promise.all([
+    fetch("data/spider_mapping.json").then(r=>r.json()),
+    fetch("data/spider.json").then(r=>r.json()),
+    fetch("data/spider_poses.json").then(r=>r.json()),
+    fetch("data/bone_map_spider.json").then(r=>r.json())]);
+  createEngine({mapping,skeleton,poses,bone},{temperature:8.0}); // 로드·생성 가능한지만 확인
+}
+
+function verdict(cls,msg){const v=$("verdict");v.style.display="block";v.className="verdict "+cls;v.textContent=msg;}
+
+async function loop(){
+  if(!running)return;
+  if(video.currentTime!==lastT){
+    lastT=video.currentTime;
+    const res=landmarker.detectForVideo(video,performance.now());
+    cc.clearRect(0,0,cam.width,cam.height);cc.drawImage(video,0,0,cam.width,cam.height);
+    let n=0;
+    if(res.landmarks){n=res.landmarks.length;
+      for(let i=0;i<res.landmarks.length;i++){const lm=res.landmarks[i];
+        const side=(res.handedness[i][0].categoryName||"Right").toLowerCase();
+        cc.strokeStyle=side==="left"?"#5fd38a":"#6fa8e6";cc.lineWidth=2;
+        for(const[a,b]of CONN){cc.beginPath();cc.moveTo(lm[a].x*cam.width,lm[a].y*cam.height);cc.lineTo(lm[b].x*cam.width,lm[b].y*cam.height);cc.stroke();}
+        try{computeDOF(res.worldLandmarks[i],lm);}catch(e){} // DOF 추출이 도는지 확인
+      }
+    }
+    if(n>=2){twoHandsSeen=true;set("hands","ok","양손 인식됨 ✓");verdict("ok","✅ 준비 완료 — 본 실험(study.html)을 진행하세요!");}
+    else{set("hands", twoHandsSeen?"ok":"wait", n===1?"한 손만 보임 — 양손을 화면에":"손이 안 보임 — 양손을 화면에");
+      if(!twoHandsSeen)verdict("wait","양손을 모두 화면 안에 보여주세요…");}
+  }
+  requestAnimationFrame(loop);
+}
+
+async function run(){
+  $("start").disabled=true;
+  // 1) 보안 컨텍스트
+  const secure=window.isSecureContext||/^(localhost|127\.0\.0\.1|\[::1\])/.test(location.hostname);
+  set("ctx",secure?"ok":"err",secure?"OK":"https/localhost 필요");
+  if(!secure){verdict("bad","카메라는 https 또는 localhost 에서만 작동합니다.");return;}
+  // 2) 데이터
+  try{await loadData();set("data","ok","OK");}catch(e){set("data","err","실패");verdict("bad","데이터 로드 실패 — 서버/data 폴더 확인. ("+e.message+")");return;}
+  // 3) 모델
+  set("model","wait","로딩 중…");
+  try{
+    const fs=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    landmarker=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});
+    set("model","ok","OK");
+  }catch(e){set("model","err","실패");verdict("bad","모델 로드 실패 — 인터넷 확인. ("+e.message+")");return;}
+  // 4) 카메라
+  set("cam","wait","권한 요청…");
+  try{
+    video=document.createElement("video");video.autoplay=true;video.playsInline=true;
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:360,height:270}});
+    await video.play();set("cam","ok","OK");cam.style.display="block";
+  }catch(e){set("cam","err","거부/실패");
+    const m=e.name==="NotAllowedError"?"카메라 권한 거부 — 주소창 카메라 아이콘에서 허용 후 재시도":
+      e.name==="NotReadableError"?"카메라 사용 중 — 다른 앱 종료 후 재시도":"카메라 시작 실패: "+e.message;
+    verdict("bad",m);return;}
+  // 5) 양손 인식 루프
+  set("hands","wait","양손을 화면에…");running=true;requestAnimationFrame(loop);
+}
+$("start").addEventListener("click",run);
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+{
+  "animal": "spider",
+  "mode": "bilateral",
+  "mapping": {
+    "l_leg": {
+      "hand_dof_idx": 9,
+      "hand_dof_name": "index_dip",
+      "scale_factor": 1.2878,
+      "Q_score": 3.6932,
+      "hand": "left",
+      "chain_followers": [
+        {
+          "id": "l_bone_012",
+          "ratio": 0.7
+        },
+        {
+          "id": "l_bone_013",
+          "ratio": 0.4
+        }
+      ]
+    },
+    "l_leg_001": {
+      "hand_dof_idx": 12,
+      "hand_dof_name": "middle_dip",
+      "scale_factor": 0.8989,
+      "Q_score": 3.7652,
+      "hand": "left",
+      "chain_followers": [
+        {
+          "id": "l_bone_009",
+          "ratio": 0.7
+        },
+        {
+          "id": "l_bone_010",
+          "ratio": 0.4
+        }
+      ]
+    },
+    "l_leg_002": {
+      "hand_dof_idx": 15,
+      "hand_dof_name": "ring_dip",
+      "scale_factor": 1.2556,
+      "Q_score": 4.0227,
+      "hand": "left",
+      "chain_followers": [
+        {
+          "id": "l_bone_006",
+          "ratio": 0.7
+        },
+        {
+          "id": "l_bone_007",
+          "ratio": 0.4
+        }
+      ]
+    },
+    "l_leg_003": {
+      "hand_dof_idx": 16,
+      "hand_dof_name": "pinky_cmc",
+      "scale_factor": 2.2233,
+      "Q_score": 3.8343,
+      "hand": "left",
+      "chain_followers": [
+        {
+          "id": "l_bone_003",
+          "ratio": 0.7
+        },
+        {
+          "id": "l_bone_004",
+          "ratio": 0.4
+        }
+      ]
+    },
+    "r_leg": {
+      "hand_dof_idx": 9,
+      "hand_dof_name": "index_dip",
+      "scale_factor": 1.3033,
+      "Q_score": 3.9878,
+      "hand": "right",
+      "chain_followers": [
+        {
+          "id": "r_bone_012",
+          "ratio": 0.7
+        },
+        {
+          "id": "r_bone_013",
+          "ratio": 0.4
+        }
+      ]
+    },
+    "r_leg_001": {
+      "hand_dof_idx": 12,
+      "hand_dof_name": "middle_dip",
+      "scale_factor": 0.5867,
+      "Q_score": 3.4172,
+      "hand": "right",
+      "chain_followers": [
+        {
+          "id": "r_bone_009",
+          "ratio": 0.7
+        },
+        {
+          "id": "r_bone_010",
+          "ratio": 0.4
+        }
+      ]
+    },
+    "r_leg_002": {
+      "hand_dof_idx": 15,
+      "hand_dof_name": "ring_dip",
+      "scale_factor": 0.3478,
+      "Q_score": 3.1247,
+      "hand": "right",
+      "chain_followers": [
+        {
+          "id": "r_bone_006",
+          "ratio": 0.7
+        },
+        {
+          "id": "r_bone_007",
+          "ratio": 0.4
+        }
+      ]
+    },
+    "r_leg_003": {
+      "hand_dof_idx": 16,
+      "hand_dof_name": "pinky_cmc",
+      "scale_factor": 2.7,
+      "Q_score": 3.8401,
+      "hand": "right",
+      "chain_followers": [
+        {
+          "id": "r_bone_003",
+          "ratio": 0.7
+        },
+        {
+          "id": "r_bone_004",
+          "ratio": 0.4
+        }
+      ]
+    }
+  },
+  "reference_pose_H": {
+    "left": {
+      "index_mcp": 10.0,
+      "pinky_pip": 10.0,
+      "pinky_mcp": 10.0,
+      "thumb_abd": 15.0,
+      "pinky_dip": 10.0,
+      "wrist_dev": 0.0,
+      "thumb_mcp": 20.0,
+      "middle_mcp": 10.0,
+      "ring_pip": 10.0,
+      "middle_pip": 10.0,
+      "wrist_flex": 0.0,
+      "ring_mcp": 10.0,
+      "index_pip": 10.0,
+      "thumb_cmc": 20.0,
+      "ring_dip": 54.78,
+      "wrist_rot": 0.0,
+      "middle_dip": 50.6,
+      "index_dip": 49.89,
+      "pinky_cmc": 17.64,
+      "thumb_ip": 15.0
+    },
+    "right": {
+      "index_mcp": 10.0,
+      "pinky_pip": 10.0,
+      "pinky_mcp": 10.0,
+      "thumb_abd": 15.0,
+      "pinky_dip": 10.0,
+      "wrist_dev": 0.0,
+      "thumb_mcp": 20.0,
+      "middle_mcp": 10.0,
+      "ring_pip": 10.0,
+      "middle_pip": 10.0,
+      "wrist_flex": 0.0,
+      "ring_mcp": 10.0,
+      "index_pip": 10.0,
+      "thumb_cmc": 20.0,
+      "ring_dip": 54.78,
+      "wrist_rot": 0.0,
+      "middle_dip": 50.6,
+      "index_dip": 49.89,
+      "pinky_cmc": 17.64,
+      "thumb_ip": 15.0
+    }
+  },
+  "reference_pose_A": {
+    "l_leg": 6.27,
+    "l_leg_001": -6.08,
+    "l_leg_002": 15.25,
+    "l_leg_003": 13.23,
+    "r_leg": 13.34,
+    "r_leg_001": 8.92,
+    "r_leg_002": 0.0,
+    "r_leg_003": -3.45
+  },
+  "Q_score_reference": 6.2044,
+  "bilateral_balance": {
+    "n_left": 4,
+    "n_right": 4,
+    "balanced": true
+  }
+}

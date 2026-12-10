@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웹 동물 아바타 제어 실험</title>
+<style>
+  :root{--bg:#0f1216;--panel:#171b21;--line:#272c34;--fg:#e8eaed;--mut:#9aa2ab;--accent:#1f5fa6;--ok:#5fd38a;--err:#f08a8a;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px;}
+  h1{font-size:1.15rem;margin:0 0 2px;} h2{font-size:1rem;margin:0 0 8px;}
+  .sub{color:var(--mut);font-size:.82rem;margin:0 0 14px;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;}
+  canvas{display:block;border-radius:8px;background:#000;}
+  #cam{transform:scaleX(-1);}
+  button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:.9rem;cursor:pointer;}
+  button.ghost{background:#2a2f38;} button:disabled{opacity:.45;cursor:default;}
+  input[type=text]{background:#0b0d10;border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:7px 9px;font-size:.9rem;}
+  .status{font-size:.82rem;color:var(--mut);min-height:1.2em;margin:6px 0;}
+  .ok{color:var(--ok);} .err{color:var(--err);}
+  .legend{font-size:.72rem;color:#7d8590;margin-top:6px;}
+  .hide{display:none!important;}
+  .errbar{height:14px;background:#0b0d10;border-radius:7px;overflow:hidden;border:1px solid var(--line);}
+  .errfill{height:100%;background:linear-gradient(90deg,#f08a8a,#f0d36a,#5fd38a);transition:width .1s;}
+  table{border-collapse:collapse;font-size:.82rem;width:100%;} td,th{border:1px solid var(--line);padding:5px 8px;text-align:left;}
+  .q{margin:10px 0;padding:10px;background:#12161c;border-radius:8px;}
+  .q .scale{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;}
+  .q .scale label{font-size:.78rem;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;min-width:30px;}
+  .pill{display:inline-block;background:#2a2f38;border-radius:999px;padding:2px 10px;font-size:.75rem;color:#cfd4da;margin-right:6px;}
+  .progress{font-size:.78rem;color:var(--mut);}
+  .methodhdr{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap;}
+  video{display:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>웹 동물 아바타 제어 실험 <span class="pill" id="simpill" style="display:none">SIM</span></h1>
+  <p class="sub">RGB 웹캠 손 제어 — 세 가지 매핑 방식(Direct / Keyframe / Blend) 비교. 설치·로그인 없이 브라우저에서 진행합니다.</p>
+
+  <div class="panel" id="welcome">
+    <h2>시작하기</h2>
+    <p class="sub">참가자 ID를 입력하고 카메라를 허용하세요. 손 영상은 <b>브라우저 안에서만</b> 처리되며 저장·전송되지 않습니다(결과 수치만 기록).</p>
+    <div class="row" style="align-items:center">
+      <input type="text" id="pid" placeholder="참가자 ID (예: P01)" value="">
+      <button id="begin">카메라 시작 & 진행</button>
+    </div>
+    <div class="status" id="wstatus">localhost 또는 https 에서 열어야 카메라가 작동합니다.</div>
+    <p class="sub" style="margin-top:8px">처음이신가요? <a href="check.html" style="color:#6fa8e6">사전 점검(check.html)</a>으로 카메라·양손 인식을 먼저 확인하세요.</p>
+  </div>
+
+  <div class="panel hide" id="intro">
+    <div class="methodhdr"><span class="pill" id="introPill">방식</span><h2 id="introTitle" style="margin:0"></h2></div>
+    <p class="sub" id="introDesc"></p>
+    <p class="sub" id="introTask"></p>
+    <button id="introStart">바로 시작</button>
+    <span class="progress" id="introProg"></span>
+  </div>
+
+  <div class="panel hide" id="task">
+    <div class="methodhdr">
+      <span class="pill" id="taskMethod"></span>
+      <span class="progress" id="taskProg"></span>
+      <span class="status" id="taskMsg" style="margin:0"></span>
+    </div>
+    <div class="row">
+      <div><canvas id="cam" width="320" height="240"></canvas><div class="legend">손 (좌우 각 4다리)</div></div>
+      <div>
+        <canvas id="avatar" width="440" height="360"></canvas>
+        <div class="legend">목표(회색) ↔ 현재(초록). 목표에 맞추면 자동으로 다음.</div>
+      </div>
+    </div>
+    <div style="margin-top:10px">
+      <div style="display:flex;justify-content:space-between;font-size:.78rem;color:var(--mut)"><span>일치도</span><span id="errPct">0%</span></div>
+      <div class="errbar"><div class="errfill" id="errFill" style="width:0%"></div></div>
+    </div>
+    <div style="margin-top:10px"><button class="ghost" id="skipTrial">이 문항 건너뛰기</button></div>
+  </div>
+
+  <div class="panel hide" id="survey">
+    <div class="methodhdr"><span class="pill" id="surveyMethod"></span><h2 style="margin:0">방금 방식에 대한 설문</h2></div>
+    <div id="surveyForm"></div>
+    <button id="surveyNext">제출하고 계속</button>
+    <span class="status err" id="surveyErr"></span>
+  </div>
+
+  <div class="panel hide" id="done">
+    <h2>끝났습니다 — 감사합니다!</h2>
+    <p class="sub">아래에서 결과를 저장해 실험자에게 전달하세요.</p>
+    <button id="dl">결과 CSV 내려받기</button>
+    <button class="ghost" id="upload">서버로 전송(선택)</button>
+    <div class="status" id="doneMsg"></div>
+    <div style="margin-top:12px;overflow:auto"><table id="resultTbl"></table></div>
+  </div>
+</div>
+
+<script type="module">
+import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+import { createEngine, computeDOF, DOF_NAMES, HD, clip } from "./engine.js";
+import { pickTargets as _pickTargets, poseError as _poseError, scoreSurvey, pathRatio } from "./study_logic.js";
+
+const SIM = new URLSearchParams(location.search).has("sim");
+if(SIM) document.getElementById("simpill").style.display="inline-block";
+const round2=v=>Math.round(v*100)/100;
+const $=id=>document.getElementById(id);
+
+// ───────── 데이터 로드 + 엔진 생성 ─────────
+let E=null;
+async function loadEngine(){
+  const [mapping,skeleton,poses,bone]=await Promise.all([
+    fetch("data/spider_mapping.json").then(r=>r.json()),
+    fetch("data/spider.json").then(r=>r.json()),
+    fetch("data/spider_poses.json").then(r=>r.json()),
+    fetch("data/bone_map_spider.json").then(r=>r.json())]);
+  E=createEngine({mapping,skeleton,poses,bone},{temperature:8.0});
+}
+
+// ───────── 렌더 ─────────
+const av=$("avatar"),ax=av.getContext("2d");
+const normJ=(j,v)=>{const rm=E.ROM[j];if(!rm)return .5;return clip((v-rm[0])/(rm[1]-rm[0]+1e-8),0,1);};
+function drawSpider(joints,ghost){
+  ax.clearRect(0,0,av.width,av.height);const cx=av.width/2,cy=av.height/2;
+  if(ghost) paintSpider(cx,cy,ghost,"rgba(150,160,170,.35)","rgba(130,140,150,.5)",2);
+  ax.fillStyle="#2a3f2a";ax.strokeStyle="#5fd38a";ax.lineWidth=2;
+  ax.beginPath();ax.ellipse(cx,cy,24,32,0,0,7);ax.fill();ax.stroke();
+  ax.beginPath();ax.ellipse(cx,cy-32,14,16,0,0,7);ax.fill();ax.stroke();
+  paintSpider(cx,cy,joints,"#9fe0b5","#5fd38a",3);
+}
+function paintSpider(cx,cy,joints,legColor,jointColor,lw){
+  const SEG=[36,32,26];
+  const side=(legs,baseDeg,spread,sign)=>{
+    legs=[...legs].sort((a,b)=>a.segs[0]<b.segs[0]?-1:1);
+    legs.forEach((leg,i)=>{
+      const t=legs.length>1?i/(legs.length-1):.5;
+      let ang=(baseDeg+(t-.5)*spread)*Math.PI/180;
+      let px=cx+Math.cos(ang)*22,py=cy+Math.sin(ang)*28;
+      ax.strokeStyle=legColor;ax.lineWidth=lw;ax.lineCap="round";
+      for(let s=0;s<leg.segs.length;s++){
+        const n=normJ(leg.segs[s],joints[leg.segs[s]]??0);
+        ang+=sign*(n-.35)*1.4;
+        const nx=px+Math.cos(ang)*SEG[s],ny=py+Math.sin(ang)*SEG[s];
+        ax.beginPath();ax.moveTo(px,py);ax.lineTo(nx,ny);ax.stroke();
+        ax.fillStyle=jointColor;ax.beginPath();ax.arc(px,py,lw,0,7);ax.fill();
+        px=nx;py=ny;
+      }
+    });
+  };
+  side(E.LEGS.filter(l=>l.side==="left"),180,150,+1);
+  side(E.LEGS.filter(l=>l.side==="right"),0,150,-1);
+}
+
+// ───────── 손 입력원 (카메라 or 시뮬) ─────────
+const cam=$("cam"),cc=cam.getContext("2d");
+const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+let landmarker=null,video=null,lastT=-1;
+function simHands(){
+  const tt=performance.now()/1000;
+  const f=ph=>Math.sin(tt*1.1+ph)*0.5+0.5;
+  const mk=ph=>{const d={};for(const n of DOF_NAMES)d[n]=HD[n].rest;
+    d.index_mcp=f(ph)*90;d.index_pip=f(ph)*110;d.index_dip=f(ph)*70;
+    d.middle_mcp=f(ph+.5)*90;d.middle_pip=f(ph+.5)*110;
+    d.ring_mcp=f(ph+1)*90;d.pinky_mcp=f(ph+1.5)*80;
+    d.wrist_flex=Math.sin(tt*0.7+ph)*50;return d;};
+  cc.fillStyle="#111";cc.fillRect(0,0,cam.width,cam.height);cc.fillStyle="#5fd38a";cc.font="13px sans-serif";cc.fillText("SIM 모드 (카메라 없음)",14,24);
+  state.handCount=2;
+  return {left:mk(0),right:mk(3.14)};
+}
+async function detectHands(){
+  if(SIM) return simHands();
+  if(video.currentTime===lastT) return null; lastT=video.currentTime;
+  const res=landmarker.detectForVideo(video,performance.now());
+  cc.clearRect(0,0,cam.width,cam.height);cc.drawImage(video,0,0,cam.width,cam.height);
+  const hands={};
+  if(res.landmarks)for(let i=0;i<res.landmarks.length;i++){
+    const lm=res.landmarks[i],wl=res.worldLandmarks[i];
+    const sideN=(res.handedness[i][0].categoryName||"Right").toLowerCase();
+    cc.strokeStyle=sideN==="left"?"#5fd38a":"#6fa8e6";cc.lineWidth=2;
+    for(const[a,b]of CONN){cc.beginPath();cc.moveTo(lm[a].x*cam.width,lm[a].y*cam.height);cc.lineTo(lm[b].x*cam.width,lm[b].y*cam.height);cc.stroke();}
+    hands[sideN]=smoothDOF(sideN,computeDOF(wl,lm));
+  }
+  state.handCount=Object.keys(hands).length;
+  return hands;
+}
+
+// ───────── 실험 흐름 ─────────
+const ORDERS={P1:["direct","keyframe","blend"],P2:["keyframe","blend","direct"],P3:["blend","direct","keyframe"],
+              P4:["direct","blend","keyframe"],P5:["keyframe","direct","blend"],P6:["blend","keyframe","direct"]};
+const METHOD_INFO={
+  direct:{title:"Direct — 직접 제어",desc:"손가락 굴신이 거미 다리 관절에 선형으로 연속 매핑됩니다. 손을 움직이는 만큼 다리가 실시간으로 따라옵니다.",task:"회색 목표 자세에 현재(초록) 거미를 맞추세요. 일치하면 자동으로 다음 문항."},
+  keyframe:{title:"Keyframe — 포즈 블렌딩",desc:"미리 정의된 거미 포즈들 중, 지금 손 모양과 가장 가까운 포즈들이 가중 혼합되어 나타납니다.",task:"회색 목표 자세에 현재(초록) 거미를 맞추세요. 일치하면 자동으로 다음 문항."},
+  blend:{title:"Blend — 동적 보행",desc:"손을 움직인 '양'이 보행 사이클의 재생 속도가 됩니다. 손을 바삐 움직이면 빠르게 걷고, 멈추면 정지합니다.",task:"20초 동안 자유롭게 손을 움직여 거미를 걷게 해보세요. 목표는 없습니다."}
+};
+const N_TRIALS=3, ERR_THRESH=0.13, HOLD_MS=600, BLEND_SECS=20;
+
+// ── 2단계 EMA 스무딩 (main.py 와 동일 파라미터) — 떨림 완화, 매핑 수식과 독립 ──
+const EMA_ALPHA=0.7, EMA_OVR={wrist_flex:0.25,wrist_rot:0.20,thumb_abd:0.35}, JOINTS_EMA=0.35;
+let dofEma={}, jointsEma={};
+function resetEma(){dofEma={};jointsEma={};}
+function smoothDOF(side,raw){
+  const prev=dofEma[side];const sm={};
+  for(const k in raw){const a=EMA_OVR[k]??EMA_ALPHA;sm[k]=a*raw[k]+(1-a)*(prev?(prev[k]??raw[k]):raw[k]);}
+  dofEma[side]=sm;return sm;
+}
+function smoothJoints(j){const out={};for(const k in j){out[k]=JOINTS_EMA*j[k]+(1-JOINTS_EMA)*(k in jointsEma?jointsEma[k]:j[k]);jointsEma[k]=out[k];}return out;}
+let state={pid:"",order:[],mi:0,trials:[],targets:[],ti:0,running:false,method:null,belowSince:0,trialStart:0,blendStart:0,results:[],handCount:0};
+
+// ── 진행 자동저장/복구 (방식 경계마다 저장 → 새로고침·크래시에도 완료분 보존) ──
+const LS_KEY="handanimal_study_v1";
+function saveProgress(){try{localStorage.setItem(LS_KEY,JSON.stringify({pid:state.pid,order:state.order,mi:state.mi,results:state.results,ts:Date.now()}));}catch(e){}}
+function loadProgress(){try{return JSON.parse(localStorage.getItem(LS_KEY)||"null");}catch(e){return null;}}
+function clearProgress(){try{localStorage.removeItem(LS_KEY);}catch(e){}}
+
+const pickTargets=()=>_pickTargets(E,N_TRIALS);
+const poseError=(cur,tgt)=>_poseError(E,cur,tgt);
+function showOnly(id){for(const s of["welcome","intro","task","survey","done"])$(s).classList.toggle("hide",s!==id);}
+
+function startIntro(){
+  const m=state.order[state.mi];state.method=m;const info=METHOD_INFO[m];
+  $("introPill").textContent=m.toUpperCase();$("introTitle").textContent=info.title;
+  $("introDesc").textContent=info.desc;$("introTask").textContent="과제: "+info.task;
+  $("introProg").textContent=`방식 ${state.mi+1} / ${state.order.length}`;
+  showOnly("intro");
+}
+function startMethod(){
+  const m=state.method;$("taskMethod").textContent=m.toUpperCase();E.resetBlend();resetEma();
+  if(m==="blend"){state.trials=[];state.blendStart=performance.now();$("taskProg").textContent="자유 보행";$("taskMsg").textContent="손을 움직여 걷게 하세요";}
+  else{state.targets=pickTargets();state.ti=0;state.trials=[];startTrial();}
+  state.running=true;showOnly("task");requestAnimationFrame(loop);
+}
+function startTrial(){
+  state.belowSince=0;state.trialStart=performance.now();
+  state.errMin=Infinity;state.errStart=null;state.errPrev=null;state.pathAccum=0;
+  $("taskProg").textContent=`목표 ${state.ti+1} / ${state.targets.length}`;
+  $("taskMsg").textContent="목표 자세에 맞추세요";
+}
+function finishTrial(matched){
+  const dur=(performance.now()-state.trialStart)/1000;
+  // path_ratio ∈ [0,1], 높을수록 좋음(곧장 접근). task_logger/analyze_study 와 동일 방향.
+  const path_ratio=pathRatio(state.errStart,state.errMin,state.pathAccum);
+  state.trials.push({method:state.method,target:state.targets[state.ti].name,
+    time_s:round2(dur),matched:matched?1:0,reached:matched?1:0,
+    min_err:round2(isFinite(state.errMin)?state.errMin:1),path_ratio});
+  state.ti++;
+  if(state.ti>=state.targets.length)endMethodTask();else startTrial();
+}
+function endMethodTask(){state.running=false;startSurvey();}
+
+async function loop(){
+  if(!state.running)return;
+  const hands=await detectHands();
+  if(hands){
+    let joints;
+    if(state.method==="direct")joints=E.transformDirect(hands,E.refA);
+    else if(state.method==="keyframe")joints=E.transformKeyframe(hands);
+    else joints=E.transformBlend(hands);
+    joints=smoothJoints(joints);   // 관절 출력 2차 EMA (main.py 동일)
+    if(state.method==="blend"){
+      drawSpider(joints,null);
+      $("taskMsg").textContent=(state.handCount||0)<1?"⚠ 손이 보이지 않습니다":"손을 움직여 걷게 하세요";
+      const el=(performance.now()-state.blendStart)/1000;
+      $("errPct").textContent=Math.min(BLEND_SECS,el|0)+"s / "+BLEND_SECS+"s";
+      $("errFill").style.width=Math.min(100,el/BLEND_SECS*100)+"%";
+      if(el>=BLEND_SECS){state.running=false;state.trials.push({method:"blend",target:"-",time_s:BLEND_SECS,matched:1,reached:"",min_err:"",path_ratio:""});endMethodTask();return;}
+    }else{
+      const tgt=state.targets[state.ti].pose;drawSpider(joints,tgt);
+      if(E.BILATERAL&&(state.handCount||0)<2)$("taskMsg").textContent="⚠ 양손이 모두 화면에 보이게 하세요";
+      else if(!state.belowSince)$("taskMsg").textContent="목표 자세에 맞추세요";
+      const err=poseError(joints,tgt);const match=1-clip(err/0.5,0,1);
+      if(state.errStart==null)state.errStart=err;
+      if(state.errPrev!=null)state.pathAccum+=Math.abs(err-state.errPrev);
+      state.errPrev=err;if(err<state.errMin)state.errMin=err;
+      $("errPct").textContent=Math.round(match*100)+"%";$("errFill").style.width=(match*100)+"%";
+      if(err<ERR_THRESH){if(!state.belowSince)state.belowSince=performance.now();
+        else if(performance.now()-state.belowSince>HOLD_MS){$("taskMsg").textContent="✓ 완료!";finishTrial(true);}}
+      else state.belowSince=0;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// ── 설문 (SUS 10 / NASA-TLX 6 / 임베디먼트 4) ──
+const SUS=["이 방식을 자주 쓰고 싶다","불필요하게 복잡했다","사용하기 쉬웠다","도움 없이는 쓰기 어려웠을 것이다","기능들이 잘 통합돼 있었다","일관성이 없었다","대부분 금방 익힐 것이다","쓰기에 매우 번거로웠다","자신 있게 사용했다","쓰기 전 배울 게 많았다"];
+const TLX=["정신적 요구","신체적 요구","시간적 압박","수행 성취도(낮을수록 잘함)","노력","좌절감"];
+const EMB=["거미 다리가 내 손의 일부처럼 느껴졌다","내 동작이 거미를 움직인다고 느꼈다","거미가 내 의도대로 반응했다","거미의 움직임이 어색했다(역채점)"];
+function buildSurvey(){
+  const f=$("surveyForm");f.innerHTML="";
+  const block=(title,items,lo,hi)=>{
+    const d=document.createElement("div");d.innerHTML=`<h3 style="font-size:.9rem;margin:14px 0 4px">${title} (${lo}=전혀 ~ ${hi}=매우)</h3>`;
+    items.forEach((q,qi)=>{
+      const wrap=document.createElement("div");wrap.className="q";wrap.innerHTML=`<div>${qi+1}. ${q}</div>`;
+      const sc=document.createElement("div");sc.className="scale";
+      for(let v=lo;v<=hi;v++)sc.innerHTML+=`<label><input type="radio" name="${title}_${qi}" value="${v}"><span>${v}</span></label>`;
+      wrap.appendChild(sc);d.appendChild(wrap);
+    });
+    f.appendChild(d);
+  };
+  block("SUS",SUS,1,5);block("TLX",TLX,0,20);block("EMB",EMB,1,7);
+}
+function collectSurvey(){
+  const get=(pre,n)=>{const a=[];for(let i=0;i<n;i++){const el=document.querySelector(`input[name="${pre}_${i}"]:checked`);if(!el)return null;a.push(+el.value);}return a;};
+  const s=get("SUS",10),t=get("TLX",6),e=get("EMB",4);
+  if(!s||!t||!e)return null;
+  return{...scoreSurvey(s,t,e),sus_raw:s,tlx_raw:t,emb_raw:e};
+}
+function startSurvey(){$("surveyMethod").textContent=state.method.toUpperCase();buildSurvey();$("surveyErr").textContent="";showOnly("survey");}
+$("surveyNext").addEventListener("click",()=>{
+  const r=collectSurvey();if(!r){$("surveyErr").textContent="모든 문항에 응답해주세요.";return;}
+  state.results.push({method:state.method,...r,trials:state.trials.slice()});
+  state.mi++;
+  saveProgress();
+  if(state.mi>=state.order.length)finishAll();else startIntro();
+});
+
+function finishAll(){showOnly("done");renderResults();}
+function renderResults(){
+  const t=$("resultTbl");let h="<tr><th>방식</th><th>SUS</th><th>TLX</th><th>임베디먼트</th><th>평균 완료시간(s)</th></tr>";
+  for(const r of state.results){const times=r.trials.filter(x=>x.matched).map(x=>x.time_s);const avg=times.length?round2(times.reduce((a,b)=>a+b,0)/times.length):"-";
+    h+=`<tr><td>${r.method}</td><td>${r.sus}</td><td>${r.tlx}</td><td>${r.embodiment}</td><td>${avg}</td></tr>`;}
+  t.innerHTML=h;
+}
+function buildCSV(){
+  const rows=[["participant","method","sus","tlx","embodiment","target","time_s","matched","reached","min_err","path_ratio"]];
+  for(const r of state.results){
+    if(!r.trials.length)rows.push([state.pid,r.method,r.sus,r.tlx,r.embodiment,"-","-","-","-","-","-"]);
+    for(const tr of r.trials)rows.push([state.pid,r.method,r.sus,r.tlx,r.embodiment,tr.target,tr.time_s,tr.matched,
+      tr.reached??"",tr.min_err??"",tr.path_ratio??""]);
+  }
+  return rows.map(r=>r.join(",")).join("\n");
+}
+$("dl").addEventListener("click",()=>{
+  const blob=new Blob([buildCSV()],{type:"text/csv"});const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=`result_${state.pid||"anon"}.csv`;a.click();
+  $("doneMsg").textContent="CSV 저장됨.";
+});
+$("upload").addEventListener("click",async()=>{
+  try{const res=await fetch("results",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pid:state.pid,results:state.results})});
+    $("doneMsg").innerHTML=res.ok?'<span class="ok">서버 전송 완료.</span>':'<span class="err">서버 응답 '+res.status+' — CSV로 저장해 전달하세요.</span>';}
+  catch(e){$("doneMsg").innerHTML='<span class="err">서버 없음 — CSV로 저장해 전달하세요.</span>';}
+});
+
+async function boot(){
+  if(!SIM && !window.isSecureContext && !/^(localhost|127\.0\.0\.1|\[::1\])/.test(location.hostname)){
+    throw new Error("카메라는 https 또는 localhost 에서만 작동합니다. 주소를 확인하거나 ?sim=1 로 체험하세요.");
+  }
+  $("wstatus").textContent="데이터·모델 로딩 중…";
+  try{ await loadEngine(); }
+  catch(e){ throw new Error("데이터(JSON) 로딩 실패 — data/ 폴더와 서버 구동을 확인하세요. ("+e.message+")"); }
+  if(!SIM){
+    $("wstatus").textContent="손 인식 모델 로딩 중… (처음엔 수 초 걸릴 수 있어요)";
+    try{
+      const fs=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+      landmarker=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});
+    }catch(e){ throw new Error("손 인식 모델(MediaPipe) 로딩 실패 — 인터넷 연결을 확인하세요. ("+e.message+")"); }
+    $("wstatus").textContent="카메라 권한을 허용해주세요…";
+    try{
+      video=document.createElement("video");video.autoplay=true;video.playsInline=true;
+      video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240}});
+      await video.play();
+    }catch(e){
+      const msg=e.name==="NotAllowedError"?"카메라 권한이 거부되었습니다. 주소창의 카메라 아이콘에서 '허용'한 뒤 다시 시도하세요."
+        :e.name==="NotFoundError"?"카메라를 찾을 수 없습니다. 웹캠 연결을 확인하세요."
+        :e.name==="NotReadableError"?"다른 앱이 카메라를 사용 중입니다. 해당 앱(화상회의 등)을 끄고 다시 시도하세요."
+        :"카메라 시작 실패: "+e.message;
+      throw new Error(msg);
+    }
+  }
+  $("wstatus").innerHTML='<span class="ok">준비 완료</span>';
+}
+function resolveOrder(pid){
+  if(ORDERS[pid])return ORDERS[pid];
+  const num=parseInt((pid.match(/\d+/)||[1])[0],10);
+  return ORDERS["P"+(((num-1)%6)+1)]||ORDERS.P1;
+}
+$("begin").addEventListener("click",async()=>{
+  const pid=$("pid").value.trim()||"P"+Math.floor(Math.random()*90+10);
+  state.pid=pid;state.order=resolveOrder(pid);$("begin").disabled=true;
+  try{await boot();state.mi=0;state.results=[];startIntro();}
+  catch(e){$("wstatus").innerHTML='<span class="err">시작 실패: '+e.message+'</span>';$("begin").disabled=false;console.error(e);}
+});
+$("introStart").addEventListener("click",startMethod);
+$("skipTrial").addEventListener("click",()=>{if(state.method==="blend"){state.running=false;state.trials.push({method:"blend",target:"-",time_s:0,matched:0,reached:"",min_err:"",path_ratio:""});endMethodTask();}else finishTrial(false);});
+
+// ── 이전 진행 복구 제안 ──
+(function offerResume(){
+  if(SIM)return;
+  const s=loadProgress();
+  if(!s||!s.results||!s.order||s.results.length===0||s.results.length>=s.order.length)return;
+  $("pid").value=s.pid||"";
+  const note=document.createElement("div");note.style.marginTop="8px";
+  note.innerHTML=`<div class="status">이전 진행 발견 — 참가자 <b>${s.pid}</b>, 방식 ${s.results.length}/${s.order.length} 완료.</div>`;
+  const btn=document.createElement("button");btn.textContent="이어서 진행";btn.className="ghost";
+  btn.addEventListener("click",async()=>{
+    state.pid=s.pid;state.order=s.order;state.results=s.results.slice();state.mi=s.results.length;
+    $("begin").disabled=true;btn.disabled=true;
+    try{await boot();startIntro();}
+    catch(e){$("wstatus").innerHTML='<span class="err">'+e.message+'</span>';$("begin").disabled=false;btn.disabled=false;}
+  });
+  note.appendChild(btn);$("welcome").appendChild(note);
+})();
+
+if(SIM) $("pid").value="SIM";
+console.log("[study] loaded. SIM="+SIM);
+</script>
+</body>
+</html>
