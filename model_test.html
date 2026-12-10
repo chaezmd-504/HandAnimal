@@ -42,6 +42,12 @@
     <button data-map="XZY">Y↔Z</button>
     <button data-map="ZYX">X↔Z</button>
   </div>
+  <label>렌더 축 (★ 이게 핵심 — 비교해보기)</label>
+  <div>
+    <button id="axreal" class="on">진짜축 (Walk 추출)</button>
+    <button id="axcard">정축 X/Y/Z (기존·틀림)</button>
+  </div>
+
   <label>좌우 대칭 보정 (한쪽 다리만 반대로 굽으면)</label>
   <div>
     <button id="mirL">L측 반전</button>
@@ -91,6 +97,7 @@ const flip={X:1,Y:1,Z:1};
 let axMap="XYZ";      // Unity축 → three축 재배치
 let mirrorL=false, mirrorR=false;   // 좌/우 한쪽만 부호 반전(거울상 리그 보정)
 let mixer=null, clips=[], curClip=null, curAction=null;   // 원본 FBX 애니메이션 재생용
+let trueAxis={}, useTrueAxis=true;   // Walk에서 추출한 뼈별 진짜 회전축 / 정축 토글
 
 // ── 데이터 + 엔진 + 목표 로드 ───────────────────────────────
 const J=p=>fetch(p).then(r=>r.json());
@@ -129,8 +136,32 @@ new FBXLoader().load("models/spider.fbx", (obj)=>{
   log(`── FBX 애니메이션 ${clips.length}개 ──`, clips.length?"ok":"err");
   clips.forEach((c,i)=>{ log(`  [${i}] "${c.name}" · ${c.duration.toFixed(2)}s · ${c.tracks.length}트랙`);
     const o=document.createElement("option"); o.value=i; o.textContent=`${c.name} (${c.duration.toFixed(1)}s)`; csel.appendChild(o); });
+  // Walk(없으면 첫 클립)에서 각 뼈의 "진짜 회전축" 추출 → Direct 스칼라를 이 축으로 적용
+  const walk=clips.find(c=>/walk/i.test(c.name))||clips.find(c=>/attack/i.test(c.name))||clips[0];
+  if(walk){ trueAxis=extractAxes(walk); log(`진짜 회전축 추출: ${Object.keys(trueAxis).length}개 ("${walk.name}" 기준)`, Object.keys(trueAxis).length?"ok":"err"); }
   apply();
 }, undefined, (err)=>{ log("FBX 로드 실패: "+err, "err"); });
+
+// 클립에서 각 뼈의 주된 회전축(bone-local 단위벡터) 추출: 첫 프레임 대비 최대 각도 delta 의 축
+function extractAxes(clip){
+  const map={};
+  for(const tr of clip.tracks){
+    if(!/\.quaternion$/.test(tr.name)) continue;
+    const bname=tr.name.replace(/\.quaternion$/,"").split("/").pop();
+    const v=tr.values, n=Math.floor(v.length/4); if(n<2) continue;
+    const q0=new THREE.Quaternion(v[0],v[1],v[2],v[3]).invert();
+    let bestAng=0,best=null;
+    for(let i=1;i<n;i++){
+      const qi=new THREE.Quaternion(v[i*4],v[i*4+1],v[i*4+2],v[i*4+3]);
+      const d=q0.clone().multiply(qi); const ang=2*Math.acos(Math.min(1,Math.abs(d.w)));
+      if(ang>bestAng){ bestAng=ang; best=d; }
+    }
+    if(best){ const s=Math.sqrt(Math.max(0,1-best.w*best.w)); if(s>1e-5){
+      let ax=new THREE.Vector3(best.x/s,best.y/s,best.z/s); if(best.w<0) ax.multiplyScalar(-1);
+      map[norm(bname)]=ax; } }
+  }
+  return map;
+}
 
 // ── 포즈 적용 ───────────────────────────────────────────────
 function applyAxis(name){ // Unity축 교환
@@ -148,7 +179,8 @@ function apply(){
     const b=bonesNorm[norm(jm.boneName)]; if(!b) continue;
     const angDeg=(tgt.pose[jid] ?? 0) * amt;      // pose=Idle 기준 delta → amt로 rest→목표 보간
     const axName=applyAxis(jm.axis);
-    const axis=AX[axName]||AX.X;
+    const tv=trueAxis[norm(jm.boneName)];
+    const axis=(useTrueAxis && tv) ? tv : (AX[axName]||AX.X);   // 진짜축 우선, 없으면 정축
     const side=/^l/i.test(jm.boneName)?"L":/^r/i.test(jm.boneName)?"R":"";
     let sign=flip[axName];
     if(side==="L"&&mirrorL)sign*=-1;
@@ -165,6 +197,8 @@ for(const btn of document.querySelectorAll("[data-map]")){ btn.onclick=()=>{
   axMap=btn.dataset.map; apply(); }; }
 document.getElementById("mirL").onclick=(e)=>{ mirrorL=!mirrorL; e.target.classList.toggle("on",mirrorL); apply(); };
 document.getElementById("mirR").onclick=(e)=>{ mirrorR=!mirrorR; e.target.classList.toggle("on",mirrorR); apply(); };
+document.getElementById("axreal").onclick=(e)=>{ useTrueAxis=true; e.target.classList.add("on"); document.getElementById("axcard").classList.remove("on"); apply(); };
+document.getElementById("axcard").onclick=(e)=>{ useTrueAxis=false; e.target.classList.add("on"); document.getElementById("axreal").classList.remove("on"); apply(); };
 csel.onchange=()=>{ const i=+csel.value;
   if(mixer) mixer.stopAllAction();
   curClip = i>=0 ? clips[i] : null;
