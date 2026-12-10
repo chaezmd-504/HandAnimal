@@ -21,7 +21,8 @@
 <body>
 <canvas id="c"></canvas>
 <div class="panel">
-  <h1>🕷️ 거미 3D 리깅 테스트</h1>
+  <h1>🕷️🐴 3D 리깅 테스트</h1>
+  <div>동물: <a href="?animal=spider&v=11">🕷️ 거미</a> · <a href="?animal=horse&v=11">🐴 말</a></div>
   <div>마우스 드래그=회전, 휠=줌</div>
 
   <label>목표 포즈</label>
@@ -107,10 +108,22 @@ let trueAxis={}, useTrueAxis=true;   // Walk에서 추출한 뼈별 진짜 회�
 let bodyCenter=new THREE.Vector3();  // 몸 중심(웅크림 방향 부호 통일용)
 let legAim={}, aimMode=true;         // 다리를 아래+안쪽으로 직접 겨냥하는 방식(기본 ON)
 
+// ── 동물 선택 ───────────────────────────────────────────────
+const ANIMAL=(new URLSearchParams(location.search).get("animal")||"spider").toLowerCase();
+const CFG={
+  spider:{ model:"models/spider.fbx", files:["spider_mapping","spider","spider_poses","bone_map_spider"], walk:/walk/i,            aim:true  },
+  horse: { model:"models/horse.fbx",  files:["horse_mapping","horse","horse_poses","bone_map_horse"],     walk:/walk|run|gallop/i, aim:false },
+}[ANIMAL];
+if(!CFG){ log("알 수 없는 animal: "+ANIMAL+" (spider|horse)","err"); throw new Error("bad animal"); }
+aimMode=CFG.aim;
+document.getElementById("mAim").classList.toggle("on", aimMode);
+document.getElementById("mAxis").classList.toggle("on", !aimMode);
+document.getElementById("mAim").disabled = (ANIMAL!=="spider");   // aim(아래로 숙이기)은 거미 전용
+document.title=`${ANIMAL} 3D 리깅 테스트`;
+
 // ── 데이터 + 엔진 + 목표 로드 ───────────────────────────────
 const J=p=>fetch(p).then(r=>r.json());
-const [mapping,skeleton,poses,bone]=await Promise.all([
-  J("data/spider_mapping.json"),J("data/spider.json"),J("data/spider_poses.json"),J("data/bone_map_spider.json")]);
+const [mapping,skeleton,poses,bone]=await Promise.all(CFG.files.map(f=>J(`data/${f}.json`)));
 const E=createEngine({mapping,skeleton,poses,bone},{temperature:8});
 targets=pickTargets(E, 3);
 for(const [jid,info] of Object.entries(bone.joint_map||{})){
@@ -121,7 +134,7 @@ const csel=document.getElementById("csel");
 targets.forEach((t,i)=>{const o=document.createElement("option");o.value=i;o.textContent=t.name;tsel.appendChild(o);});
 
 // ── FBX 로드 ────────────────────────────────────────────────
-new FBXLoader().load("models/spider.fbx", (obj)=>{
+new FBXLoader().load(CFG.model, (obj)=>{
   scene.add(obj);
   // 바운딩박스로 카메라 맞춤
   const box=new THREE.Box3().setFromObject(obj); const size=box.getSize(new THREE.Vector3()); const ctr=box.getCenter(new THREE.Vector3());
@@ -141,7 +154,7 @@ new FBXLoader().load("models/spider.fbx", (obj)=>{
   // 원본 FBX 애니메이션 수집 + 드롭다운
   clips=obj.animations||[];
   mixer=new THREE.AnimationMixer(obj);
-  const walk=clips.find(c=>/walk/i.test(c.name))||clips.find(c=>/attack/i.test(c.name))||clips[0];
+  const walk=clips.find(c=>CFG.walk.test(c.name))||clips.find(c=>/attack|run|idle/i.test(c.name))||clips[0];
   if(walk){ trueAxis=extractAxes(walk); }   // Walk에서 각 뼈 "진짜 회전축" 추출
   let flipped=0;
   try{ flipped=orientAxesTuck(); }catch(e){ log("⚠ orientAxesTuck 오류: "+e.message, "err"); }
