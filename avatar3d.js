@@ -63,6 +63,15 @@ export async function createAvatar3D(canvas, animal, opts = {}) {
   orientAxesTuck();
   buildLegAim();
 
+  // blend 모드용: FBX Walk 클립을 일시정지 상태로 올려두고 위상만 수동 제어
+  let mixer = null, walkAction = null, walkDur = 0;
+  if (walk) {
+    mixer = new THREE.AnimationMixer(obj);
+    walkAction = mixer.clipAction(walk);
+    walkAction.play(); walkAction.paused = true;
+    walkDur = walk.duration || 1;
+  }
+
   (function tick(){ renderer.render(scene, camera); requestAnimationFrame(tick); })();
 
   function setJoints(joints) {
@@ -90,9 +99,17 @@ export async function createAvatar3D(canvas, animal, opts = {}) {
       }
     }
   }
+  // blend 전용: 손 보행 위상(0~1)으로 실제 Walk 클립 자세 적용 → 진짜 걷는 gait가 보임
+  function setWalkPhase(frac) {
+    if (!mixer) { return; }
+    walkAction.time = (((frac % 1) + 1) % 1) * walkDur;
+    mixer.update(0);
+  }
+
   setJoints({}); // rest 포즈로 시작
 
-  return { setJoints, matchedBones: Object.keys(bones).length, mappedBones: Object.keys(jointMap).length, renderer, scene, camera };
+  return { setJoints, setWalkPhase, hasWalkClip: !!mixer,
+           matchedBones: Object.keys(bones).length, mappedBones: Object.keys(jointMap).length, renderer, scene, camera };
 
   // ── 헬퍼 (함수 선언이라 hoisting됨) ──
   function tipOf(b){ let c=b; for(let i=0;i<4;i++){const ch=c.children.find(x=>x.isBone); if(!ch)break; c=ch;} return c.getWorldPosition(new THREE.Vector3()); }

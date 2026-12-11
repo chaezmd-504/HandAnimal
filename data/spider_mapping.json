@@ -54,9 +54,9 @@
       ]
     },
     "l_leg_003": {
-      "hand_dof_idx": 16,
-      "hand_dof_name": "pinky_cmc",
-      "scale_factor": 2.2233,
+      "hand_dof_idx": 18,
+      "hand_dof_name": "pinky_pip",
+      "scale_factor": 0.667,
       "Q_score": 3.8343,
       "hand": "left",
       "chain_followers": [
@@ -68,7 +68,8 @@
           "id": "l_bone_004",
           "ratio": 0.4
         }
-      ]
+      ],
+      "_remap_note": "pinky_cmc->pinky_pip (usability: cmc not voluntarily controllable)"
     },
     "r_leg": {
       "hand_dof_idx": 9,
@@ -122,9 +123,9 @@
       ]
     },
     "r_leg_003": {
-      "hand_dof_idx": 16,
-      "hand_dof_name": "pinky_cmc",
-      "scale_factor": 2.7,
+      "hand_dof_idx": 18,
+      "hand_dof_name": "pinky_pip",
+      "scale_factor": 0.81,
       "Q_score": 3.8401,
       "hand": "right",
       "chain_followers": [
@@ -136,7 +137,8 @@
           "id": "r_bone_004",
           "ratio": 0.4
         }
-      ]
+      ],
+      "_remap_note": "pinky_cmc->pinky_pip (usability: cmc not voluntarily controllable)"
     }
   },
   "reference_pose_H": {

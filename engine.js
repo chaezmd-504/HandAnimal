@@ -128,6 +128,8 @@ export function createEngine(data,{temperature=8.0}={}){
     return res;
   }
 
+  // blend 보행 위상(0~1) — FBX Walk 클립을 같은 위상으로 재생시키기 위해 노출
+  function blendFrac(){return WALK.length?seqCursor/WALK.length:0;}
   return {ROM,MAPPED,LEGS,POSES,WALK,refH,refA0,refA,BILATERAL,
-          recenter,transformDirect,transformKeyframe,transformBlend,resetBlend};
+          recenter,transformDirect,transformKeyframe,transformBlend,resetBlend,blendFrac};
 }

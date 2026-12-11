@@ -11,11 +11,14 @@ const round2 = v => Math.round(v * 100) / 100;
 const FINGERS = ["index", "middle", "ring", "pinky"];
 
 // 사람 손으로 가능한 자연 제스처 프로파일 (손가락 flex 세기 0~1).
-const TARGET_PROFILES = [
-  { name: "가볍게 웅크림", flex: { index: .30, middle: .30, ring: .30, pinky: .30 }, thumb: .35 },
-  { name: "강하게 웅크림", flex: { index: .80, middle: .80, ring: .80, pinky: .75 }, thumb: .60 },
-  { name: "앞다리 굽히기", flex: { index: .70, middle: .60, ring: .40, pinky: .35 }, thumb: .45 },
-  { name: "뒷다리 굽히기", flex: { index: .35, middle: .45, ring: .65, pinky: .70 }, thumb: .40 },
+// 단계별 난이도: 집중할 손가락 수를 늘려가며, 8다리 동시 정밀 제어 부담을 낮춘다.
+// (사용성 테스트에서 '4손가락×양손 동시 재현'이 너무 어려워 일치도 상한이 생김 → 손가락 집중형으로 재설계)
+// 이름은 참가자에게 보이는 '손 동작' 기준(동물 무관).
+export const TARGET_PROFILES = [
+  { name: "검지만 굽히기",     flex: { index: .75, middle: .15, ring: .10, pinky: .10 }, thumb: .30 },
+  { name: "검지·중지 굽히기",  flex: { index: .65, middle: .65, ring: .20, pinky: .15 }, thumb: .35 },
+  { name: "네 손가락 가볍게",  flex: { index: .45, middle: .45, ring: .45, pinky: .45 }, thumb: .40 },
+  { name: "강하게 웅크림",     flex: { index: .80, middle: .80, ring: .75, pinky: .70 }, thumb: .55 },
 ];
 
 // 손가락 간 커플링(enslaving): 한 손가락만 독립으로 극단까지 가지 못하고 이웃이 함께 움직인다.

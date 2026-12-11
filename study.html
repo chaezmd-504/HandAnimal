@@ -179,7 +179,7 @@ const METHOD_INFO={
   keyframe:{title:"Keyframe — 포즈 블렌딩",desc:`미리 정의된 ${A} 포즈들 중, 지금 손 모양과 가장 가까운 포즈들이 가중 혼합되어 나타납니다.`,task:`회색 목표 자세에 현재(초록) ${A}을(를) 맞추세요. 일치하면 자동으로 다음 문항.`},
   blend:{title:"Blend — 동적 보행",desc:"손을 움직인 '양'이 보행 사이클의 재생 속도가 됩니다. 손을 바삐 움직이면 빠르게 걷고, 멈추면 정지합니다.",task:`20초 동안 자유롭게 손을 움직여 ${A}을(를) 걷게 해보세요. 목표는 없습니다.`}
 };
-const N_TRIALS=3, ERR_THRESH=0.13, HOLD_MS=600, BLEND_SECS=20;
+const N_TRIALS=3, ERR_THRESH=0.16, HOLD_MS=600, BLEND_SECS=20;  // 임계값: 완화(사용성). 너무 쉬우면 0.13으로
 
 // ── 2단계 EMA 스무딩 (main.py 와 동일 파라미터) — 떨림 완화, 매핑 수식과 독립 ──
 const EMA_ALPHA=0.7, EMA_OVR={wrist_flex:0.25,wrist_rot:0.20,thumb_abd:0.35}, JOINTS_EMA=0.35;
@@ -244,7 +244,9 @@ async function loop(){
     else joints=E.transformBlend(hands);
     joints=smoothJoints(joints);   // 관절 출력 2차 EMA (main.py 동일)
     if(state.method==="blend"){
-      showTarget(false); avCur.setJoints(joints);
+      // blend: 손 움직임량이 보행 위상을 전진시킴 → FBX Walk 클립으로 진짜 gait 표시
+      showTarget(false);
+      if(avCur.hasWalkClip) avCur.setWalkPhase(E.blendFrac()); else avCur.setJoints(joints);
       $("taskMsg").textContent=(state.handCount||0)<1?"⚠ 손이 보이지 않습니다":"손을 움직여 걷게 하세요";
       const el=(performance.now()-state.blendStart)/1000;
       $("errPct").textContent=Math.min(BLEND_SECS,el|0)+"s / "+BLEND_SECS+"s";
