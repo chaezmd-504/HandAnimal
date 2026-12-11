@@ -309,10 +309,10 @@ function renderResults(){
   t.innerHTML=h;
 }
 function buildCSV(){
-  const rows=[["participant","method","sus","tlx","embodiment","target","time_s","matched","reached","min_err","path_ratio"]];
+  const rows=[["participant","animal","method","sus","tlx","embodiment","target","time_s","matched","reached","min_err","path_ratio"]];
   for(const r of state.results){
-    if(!r.trials.length)rows.push([state.pid,r.method,r.sus,r.tlx,r.embodiment,"-","-","-","-","-","-"]);
-    for(const tr of r.trials)rows.push([state.pid,r.method,r.sus,r.tlx,r.embodiment,tr.target,tr.time_s,tr.matched,
+    if(!r.trials.length)rows.push([state.pid,ANIMAL,r.method,r.sus,r.tlx,r.embodiment,"-","-","-","-","-","-"]);
+    for(const tr of r.trials)rows.push([state.pid,ANIMAL,r.method,r.sus,r.tlx,r.embodiment,tr.target,tr.time_s,tr.matched,
       tr.reached??"",tr.min_err??"",tr.path_ratio??""]);
   }
   return rows.map(r=>r.join(",")).join("\n");
@@ -323,7 +323,7 @@ $("dl").addEventListener("click",()=>{
   $("doneMsg").textContent="CSV 저장됨.";
 });
 $("upload").addEventListener("click",async()=>{
-  try{const res=await fetch("results",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pid:state.pid,results:state.results})});
+  try{const res=await fetch("results",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pid:state.pid,animal:ANIMAL,results:state.results})});
     $("doneMsg").innerHTML=res.ok?'<span class="ok">서버 전송 완료.</span>':'<span class="err">서버 응답 '+res.status+' — CSV로 저장해 전달하세요.</span>';}
   catch(e){$("doneMsg").innerHTML='<span class="err">서버 없음 — CSV로 저장해 전달하세요.</span>';}
 });
