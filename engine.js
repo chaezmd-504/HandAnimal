@@ -112,24 +112,52 @@ export function createEngine(data,{temperature=8.0}={}){
     return res;
   }
 
-  // Blend (keyframe_engine.transform_sequential — Walk cursor)
-  const WALK=POSES.filter(po=>po._anim==="Walk").sort((a,b)=>a._frame-b._frame);
+  // Blend — 다중 애니메이션 상태머신 (Unity 본체 설계):
+  //  · 평소: Walk 연속 재생, 손 움직임 "양"이 보행 커서 속도 (= 기존 transform_sequential)
+  //  · 손 DOF가 '급변'하면 동작(Attack) 애니메이션을 처음~끝 1회 재생 후 Walk로 복귀
+  //  닮은 프레임 혼동을 피하려 기하 최근접이 아니라 '사건(급변) 트리거'로 동작을 구분한다.
+  const BY_ANIM={}; for(const po of POSES){(BY_ANIM[po._anim]=BY_ANIM[po._anim]||[]).push(po);}
+  for(const k in BY_ANIM) BY_ANIM[k].sort((a,b)=>a._frame-b._frame);
+  const WALK=BY_ANIM["Walk"]||[];
+  const ACTION_NAME=BY_ANIM["Attack1"]?"Attack1":(BY_ANIM["Attack"]?"Attack":(BY_ANIM["Death"]?"Death":null));
+  const ACTION=ACTION_NAME?BY_ANIM[ACTION_NAME]:[];
   let seqCursor=0,seqPrev=null,seqEma=0;
-  function resetBlend(){seqCursor=0;seqPrev=null;seqEma=0;}
-  function transformBlend(hands,{gain=0.02,speedEma=0.25}={}){
-    const n=WALK.length;if(!n)return{};
+  let actionPhase=-1,cooldown=0;              // actionPhase<0 = Walk 모드
+  let blendStateObj={anim:"Walk",frac:0};
+  function resetBlend(){seqCursor=0;seqPrev=null;seqEma=0;actionPhase=-1;cooldown=0;blendStateObj={anim:"Walk",frac:0};}
+  // 프레임 리스트를 실수 커서에서 보간 (Euler 최단경로)
+  function interpFrames(list,cursor){
+    const n=list.length;if(!n)return{};
+    const lo=Math.floor(cursor)%n,hi=Math.min(lo+1,n-1),t=cursor-Math.floor(cursor);
+    const sp=(a,b)=>{const d=(((b-a+180)%360)+360)%360-180;return a+d*t;};
+    const res={};for(const j of MAPPED){res[j]=round2(sp(poseScalar(list[lo],j),poseScalar(list[hi],j)));}
+    return res;
+  }
+  function transformBlend(hands,{gain=0.02,speedEma=0.25,spike=20,actionRate=0.5,cooldownFrames=20}={}){
+    if(!WALK.length)return{};
     const vec=dofVec(hands.left||{}).concat(dofVec(hands.right||{}));
     let speed=0;if(seqPrev&&seqPrev.length===vec.length){let s=0;for(let i=0;i<vec.length;i++){const d=vec[i]-seqPrev[i];s+=d*d;}speed=Math.sqrt(s);}
-    seqPrev=vec;seqEma=speedEma*speed+(1-speedEma)*seqEma;seqCursor=(seqCursor+gain*seqEma)%n;
-    const lo=Math.floor(seqCursor),hi=Math.min(lo+1,n-1),t=seqCursor-lo;
-    // Python get_sequential_pose 의 _short(Euler 최단경로) 와 동일: (b-a+180) floor-mod 360 -180
-    const sp=(a,b)=>{const d=(((b-a+180)%360)+360)%360-180;return a+d*t;};
-    const res={};for(const j of MAPPED){const a=poseScalar(WALK[lo],j),b=poseScalar(WALK[hi],j);res[j]=round2(sp(a,b));}
+    seqPrev=vec;seqEma=speedEma*speed+(1-speedEma)*seqEma;
+    if(cooldown>0)cooldown--;
+    // 급변 트리거: Walk 모드이고 쿨다운이 끝났을 때 순간 속도가 임계 초과 → 동작 진입
+    if(actionPhase<0 && ACTION.length>1 && cooldown===0 && speed>spike){actionPhase=0;}
+    let res;
+    if(actionPhase>=0){
+      res=interpFrames(ACTION,actionPhase);
+      blendStateObj={anim:ACTION_NAME,frac:Math.min(1,actionPhase/(ACTION.length-1))};
+      actionPhase+=actionRate;
+      if(actionPhase>=ACTION.length-1){actionPhase=-1;cooldown=cooldownFrames;}  // 동작 끝 → Walk 복귀
+    }else{
+      seqCursor=(seqCursor+gain*seqEma)%WALK.length;
+      res=interpFrames(WALK,seqCursor);
+      blendStateObj={anim:"Walk",frac:seqCursor/WALK.length};
+    }
     return res;
   }
 
-  // blend 보행 위상(0~1) — FBX Walk 클립을 같은 위상으로 재생시키기 위해 노출
-  function blendFrac(){return WALK.length?seqCursor/WALK.length:0;}
+  // blend 현재 재생 애니메이션·위상 — FBX 클립을 같은 애니/위상으로 재생시키기 위해 노출
+  function blendState(){return blendStateObj;}
+  function blendFrac(){return blendStateObj.frac;}   // 하위호환
   return {ROM,MAPPED,LEGS,POSES,WALK,refH,refA0,refA,BILATERAL,
-          recenter,transformDirect,transformKeyframe,transformBlend,resetBlend,blendFrac};
+          recenter,transformDirect,transformKeyframe,transformBlend,resetBlend,blendFrac,blendState};
 }

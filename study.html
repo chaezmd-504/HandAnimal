@@ -244,10 +244,11 @@ async function loop(){
     else joints=E.transformBlend(hands);
     joints=smoothJoints(joints);   // 관절 출력 2차 EMA (main.py 동일)
     if(state.method==="blend"){
-      // blend: 손 움직임량이 보행 위상을 전진시킴 → FBX Walk 클립으로 진짜 gait 표시
+      // blend: 손 움직임→보행, 손 급변→동작(Attack). 상태머신이 고른 애니/위상을 FBX 클립으로 재생
       showTarget(false);
-      if(avCur.hasWalkClip) avCur.setWalkPhase(E.blendFrac()); else avCur.setJoints(joints);
-      $("taskMsg").textContent=(state.handCount||0)<1?"⚠ 손이 보이지 않습니다":"손을 움직여 걷게 하세요";
+      if(avCur.hasWalkClip){const bs=E.blendState();avCur.setAnimPhase(bs.anim,bs.frac);} else avCur.setJoints(joints);
+      const bsa=E.blendState?E.blendState().anim:"Walk";
+      $("taskMsg").textContent=(state.handCount||0)<1?"⚠ 손이 보이지 않습니다":(bsa!=="Walk"?`${bsa} 동작!`:"손을 움직여 걷게 하세요 (빠르게 휙 → 공격)");
       const el=(performance.now()-state.blendStart)/1000;
       $("errPct").textContent=Math.min(BLEND_SECS,el|0)+"s / "+BLEND_SECS+"s";
       $("errFill").style.width=Math.min(100,el/BLEND_SECS*100)+"%";

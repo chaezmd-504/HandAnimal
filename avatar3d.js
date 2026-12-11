@@ -63,13 +63,18 @@ export async function createAvatar3D(canvas, animal, opts = {}) {
   orientAxesTuck();
   buildLegAim();
 
-  // blend 모드용: FBX Walk 클립을 일시정지 상태로 올려두고 위상만 수동 제어
-  let mixer = null, walkAction = null, walkDur = 0;
-  if (walk) {
+  // blend 모드용: 모든 FBX 클립을 일시정지로 올려두고, 한 번에 하나만 활성화해 위상 제어
+  let mixer = null; const actions = {}; let activeAnim = null;
+  if (clips.length) {
     mixer = new THREE.AnimationMixer(obj);
-    walkAction = mixer.clipAction(walk);
-    walkAction.play(); walkAction.paused = true;
-    walkDur = walk.duration || 1;
+    for (const c of clips) {
+      const a = mixer.clipAction(c); a.play(); a.paused = true; a.enabled = false; a.setEffectiveWeight(0);
+      actions[norm(c.name)] = { action: a, dur: c.duration || 1 };
+    }
+  }
+  function keyFor(animName) {
+    const t = norm(animName), ks = Object.keys(actions);
+    return ks.find(k => k === t) || ks.find(k => k.endsWith(t)) || ks.find(k => k.includes(t)) || null;
   }
 
   (function tick(){ renderer.render(scene, camera); requestAnimationFrame(tick); })();
@@ -99,16 +104,23 @@ export async function createAvatar3D(canvas, animal, opts = {}) {
       }
     }
   }
-  // blend 전용: 손 보행 위상(0~1)으로 실제 Walk 클립 자세 적용 → 진짜 걷는 gait가 보임
-  function setWalkPhase(frac) {
-    if (!mixer) { return; }
-    walkAction.time = (((frac % 1) + 1) % 1) * walkDur;
+  // blend 전용: 지정 애니메이션 클립을 위상(0~1)으로 적용 → 실제 gait/동작이 보임
+  function setAnimPhase(animName, frac) {
+    if (!mixer) return;
+    const key = keyFor(animName) || keyFor("walk") || Object.keys(actions)[0];
+    const e = key && actions[key]; if (!e) return;
+    if (activeAnim !== key) {
+      for (const k in actions) { const on = (k === key); actions[k].action.enabled = on; actions[k].action.setEffectiveWeight(on ? 1 : 0); }
+      activeAnim = key;
+    }
+    e.action.time = (((frac % 1) + 1) % 1) * e.dur;
     mixer.update(0);
   }
+  const setWalkPhase = frac => setAnimPhase("walk", frac);   // 하위호환
 
   setJoints({}); // rest 포즈로 시작
 
-  return { setJoints, setWalkPhase, hasWalkClip: !!mixer,
+  return { setJoints, setAnimPhase, setWalkPhase, hasWalkClip: !!mixer,
            matchedBones: Object.keys(bones).length, mappedBones: Object.keys(jointMap).length, renderer, scene, camera };
 
   // ── 헬퍼 (함수 선언이라 hoisting됨) ──
