@@ -10,15 +10,14 @@ const round2 = v => Math.round(v * 100) / 100;
 // 순방향 매핑(transformDirect)해 아바타 목표를 얻는다. → 모든 목표가 설계상 재현 가능.
 const FINGERS = ["index", "middle", "ring", "pinky"];
 
-// 사람 손으로 가능한 자연 제스처 프로파일 (손가락 flex 세기 0~1).
-// 단계별 난이도: 집중할 손가락 수를 늘려가며, 8다리 동시 정밀 제어 부담을 낮춘다.
-// (사용성 테스트에서 '4손가락×양손 동시 재현'이 너무 어려워 일치도 상한이 생김 → 손가락 집중형으로 재설계)
+// 사람 손으로 가능한 자연 제스처 프로파일 (손가락 flex 세기 0~1; 0=쫙 폄, 1=꽉 굽힘).
+// 서로 뚜렷이 다른 포즈(펴기/앞굽힘/뒤굽힘/전체굽힘)로 변화를 주되, 손가락 간 커플링으로 재현 가능 범위 유지.
 // 이름은 참가자에게 보이는 '손 동작' 기준(동물 무관).
 export const TARGET_PROFILES = [
-  { name: "검지만 굽히기",     flex: { index: .75, middle: .15, ring: .10, pinky: .10 }, thumb: .30 },
-  { name: "검지·중지 굽히기",  flex: { index: .65, middle: .65, ring: .20, pinky: .15 }, thumb: .35 },
-  { name: "네 손가락 가볍게",  flex: { index: .45, middle: .45, ring: .45, pinky: .45 }, thumb: .40 },
-  { name: "강하게 웅크림",     flex: { index: .80, middle: .80, ring: .75, pinky: .70 }, thumb: .55 },
+  { name: "네 손가락 쫙 펴기",   flex: { index: .05, middle: .05, ring: .05, pinky: .05 }, thumb: .15 },
+  { name: "앞 손가락만 굽히기",  flex: { index: .85, middle: .75, ring: .15, pinky: .10 }, thumb: .40 },
+  { name: "뒤 손가락만 굽히기",  flex: { index: .10, middle: .15, ring: .75, pinky: .85 }, thumb: .40 },
+  { name: "네 손가락 꽉 굽히기", flex: { index: .85, middle: .85, ring: .80, pinky: .75 }, thumb: .55 },
 ];
 
 // 손가락 간 커플링(enslaving): 한 손가락만 독립으로 극단까지 가지 못하고 이웃이 함께 움직인다.
@@ -51,11 +50,17 @@ export function handFromFlex(flex, thumb = 0.4) {
   return h;
 }
 
-export function pickTargets(E, nTrials = 3) {
+// method 별로 '그 방식의' 순방향 매핑으로 목표를 만든다 → 해당 방식에서 반드시 도달 가능.
+// (Direct 목표는 Keyframe으로 못 가고 그 반대도 마찬가지 — 같은 손 제스처라도 방식마다 아바타 포즈가 다르므로
+//  방식별 목표를 쓴다. 손 제스처(프로파일)는 동일해 과제 난이도는 방식 간 동일.)
+export function pickTargets(E, nTrials = 3, method = "direct") {
+  const fwd = method === "keyframe"
+    ? (h) => E.transformKeyframe({ left: h, right: h })
+    : (h) => E.transformDirect({ left: h, right: h }, E.refA);
   const out = [];
   for (const prof of TARGET_PROFILES.slice(0, nTrials)) {
     const h = handFromFlex(coupleFlex(prof.flex), prof.thumb);
-    const pose = E.transformDirect({ left: h, right: h }, E.refA);  // 순방향 매핑 = 도달 가능
+    const pose = fwd(h);
     const t = {};
     for (const j of E.MAPPED) t[j] = round2(+(pose[j] ?? 0));
     out.push({ name: prof.name, pose: t });

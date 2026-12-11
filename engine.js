@@ -133,14 +133,15 @@ export function createEngine(data,{temperature=8.0}={}){
     const res={};for(const j of MAPPED){res[j]=round2(sp(poseScalar(list[lo],j),poseScalar(list[hi],j)));}
     return res;
   }
-  function transformBlend(hands,{gain=0.02,speedEma=0.25,spike=20,actionRate=0.5,cooldownFrames=20}={}){
+  function transformBlend(hands,{gain=0.02,speedEma=0.25,spike=45,spikeRel=2.5,actionRate=0.5,cooldownFrames=20}={}){
     if(!WALK.length)return{};
     const vec=dofVec(hands.left||{}).concat(dofVec(hands.right||{}));
     let speed=0;if(seqPrev&&seqPrev.length===vec.length){let s=0;for(let i=0;i<vec.length;i++){const d=vec[i]-seqPrev[i];s+=d*d;}speed=Math.sqrt(s);}
-    seqPrev=vec;seqEma=speedEma*speed+(1-speedEma)*seqEma;
+    seqPrev=vec;const prevEma=seqEma;seqEma=speedEma*speed+(1-speedEma)*seqEma;
     if(cooldown>0)cooldown--;
-    // 급변 트리거: Walk 모드이고 쿨다운이 끝났을 때 순간 속도가 임계 초과 → 동작 진입
-    if(actionPhase<0 && ACTION.length>1 && cooldown===0 && speed>spike){actionPhase=0;}
+    // 급변 트리거: 평소보다 훨씬 큰 '순간 급변'일 때만 동작 진입 (절대 임계 spike + 상대 게이트 spikeRel×평소속도).
+    // 걷는 중(평소속도↑)엔 더 큰 급변을 요구해 오발동 억제. 느린 뻗기/굽히기로는 안 넘어감.
+    if(actionPhase<0 && ACTION.length>1 && cooldown===0 && speed>spike && speed>spikeRel*prevEma){actionPhase=0;}
     let res;
     if(actionPhase>=0){
       res=interpFrames(ACTION,actionPhase);

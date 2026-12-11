@@ -199,7 +199,7 @@ function saveProgress(){try{localStorage.setItem(LS_KEY,JSON.stringify({pid:stat
 function loadProgress(){try{return JSON.parse(localStorage.getItem(LS_KEY)||"null");}catch(e){return null;}}
 function clearProgress(){try{localStorage.removeItem(LS_KEY);}catch(e){}}
 
-const pickTargets=()=>_pickTargets(E,N_TRIALS);
+const pickTargets=(m)=>_pickTargets(E,N_TRIALS,m);
 const poseError=(cur,tgt)=>_poseError(E,cur,tgt);
 function showOnly(id){for(const s of["welcome","intro","task","survey","done"])$(s).classList.toggle("hide",s!==id);}
 
@@ -213,7 +213,7 @@ function startIntro(){
 function startMethod(){
   const m=state.method;$("taskMethod").textContent=m.toUpperCase();E.resetBlend();resetEma();
   if(m==="blend"){state.trials=[];state.blendStart=performance.now();$("taskProg").textContent="자유 보행";$("taskMsg").textContent="손을 움직여 걷게 하세요";}
-  else{state.targets=pickTargets();state.ti=0;state.trials=[];startTrial();}
+  else{state.targets=pickTargets(m);state.ti=0;state.trials=[];startTrial();}
   state.running=true;showOnly("task");requestAnimationFrame(loop);
 }
 function startTrial(){
