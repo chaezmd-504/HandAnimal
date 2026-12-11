@@ -121,6 +121,24 @@ export function createEngine(data,{temperature=8.0}={}){
   const WALK=BY_ANIM["Walk"]||[];
   const ACTION_NAME=BY_ANIM["Attack1"]?"Attack1":(BY_ANIM["Attack"]?"Attack":(BY_ANIM["Death"]?"Death":null));
   const ACTION=ACTION_NAME?BY_ANIM[ACTION_NAME]:[];
+  // 동작 애니의 '특징 DOF 서명' — 그 애니에서 가장 많이 움직이는 관절(=실제로 변하는 것)을 담당하는
+  // 손 DOF에 가중치를 둔 40차원 단위벡터(왼손 0~19 + 오른손 20~39). Attack이면 검지(index_dip)가 지배적.
+  // 손의 급변이 이 방향과 정렬될 때만 = '그 동작 특유의 손가락 움직임'일 때만 트리거한다.
+  // 다리를 실제로 구동하는 DOF 위치(40차원 중). 트리거 판정은 이 공간에서만 — 손가락 굽힘 시
+  // mcp/pip/dip이 커플링돼 같이 움직이므로, 다리 구동 DOF(예: index_dip)로 손가락 단위 움직임을 대표.
+  const NB=DOF_NAMES.length;
+  const MAPPED_POS=[...new Set(Object.values(MAP.mapping).map(i=>(i.hand==="left"?0:NB)+i.hand_dof_idx).filter(p=>!isNaN(p)))];
+  function animSignature(frames){
+    if(!frames||frames.length<2)return null;
+    const w=new Array(NB*2).fill(0);
+    for(const[jid,info]of Object.entries(MAP.mapping)){
+      const d=info.hand_dof_idx;if(d==null)continue;
+      let mn=1e9,mx=-1e9;for(const f of frames){const v=poseScalar(f,jid);if(v<mn)mn=v;if(v>mx)mx=v;}
+      w[(info.hand==="left"?0:NB)+d]+=(mx-mn);
+    }
+    const n=Math.hypot(...w);return n<1e-8?null:w.map(v=>v/n);
+  }
+  const ACTION_SIG=animSignature(ACTION);
   let seqCursor=0,seqPrev=null,seqEma=0;
   let actionPhase=-1,cooldown=0;              // actionPhase<0 = Walk 모드
   let blendStateObj={anim:"Walk",frac:0};
@@ -133,15 +151,22 @@ export function createEngine(data,{temperature=8.0}={}){
     const res={};for(const j of MAPPED){res[j]=round2(sp(poseScalar(list[lo],j),poseScalar(list[hi],j)));}
     return res;
   }
-  function transformBlend(hands,{gain=0.02,speedEma=0.25,spike=45,spikeRel=2.5,actionRate=0.5,cooldownFrames=20}={}){
+  function transformBlend(hands,{gain=0.02,speedEma=0.25,spike=30,simThresh=0.55,actionRate=0.5,cooldownFrames=20}={}){
     if(!WALK.length)return{};
     const vec=dofVec(hands.left||{}).concat(dofVec(hands.right||{}));
-    let speed=0;if(seqPrev&&seqPrev.length===vec.length){let s=0;for(let i=0;i<vec.length;i++){const d=vec[i]-seqPrev[i];s+=d*d;}speed=Math.sqrt(s);}
-    seqPrev=vec;const prevEma=seqEma;seqEma=speedEma*speed+(1-speedEma)*seqEma;
+    let speed=0,speedM=0,charSpeed=0;   // speed=전체(walk 커서용), speedM/charSpeed=다리 구동 DOF 공간(트리거용)
+    if(seqPrev&&seqPrev.length===vec.length){
+      let s=0,sm=0,proj=0;
+      for(let i=0;i<vec.length;i++){const d=vec[i]-seqPrev[i];s+=d*d;}
+      for(const i of MAPPED_POS){const d=vec[i]-seqPrev[i];sm+=d*d;if(ACTION_SIG)proj+=d*ACTION_SIG[i];}
+      speed=Math.sqrt(s);speedM=Math.sqrt(sm);charSpeed=Math.abs(proj);
+    }
+    seqPrev=vec;seqEma=speedEma*speed+(1-speedEma)*seqEma;
+    const cos=speedM>1e-6?charSpeed/speedM:0;   // 움직임이 특징 방향과 얼마나 정렬됐나(0~1)
     if(cooldown>0)cooldown--;
-    // 급변 트리거: 평소보다 훨씬 큰 '순간 급변'일 때만 동작 진입 (절대 임계 spike + 상대 게이트 spikeRel×평소속도).
-    // 걷는 중(평소속도↑)엔 더 큰 급변을 요구해 오발동 억제. 느린 뻗기/굽히기로는 안 넘어감.
-    if(actionPhase<0 && ACTION.length>1 && cooldown===0 && speed>spike && speed>spikeRel*prevEma){actionPhase=0;}
+    // 특징 DOF 트리거: ①특징 방향 속도(charSpeed)가 임계 초과 & ②움직임이 그 방향에 집중(cos>simThresh)일 때만.
+    // → "아무거나 크게"가 아니라 '그 동작이 실제로 움직이는 손가락을, 그 방향으로' 빠르게 움직일 때만 발동.
+    if(actionPhase<0 && ACTION_SIG && ACTION.length>1 && cooldown===0 && charSpeed>spike && cos>simThresh){actionPhase=0;}
     let res;
     if(actionPhase>=0){
       res=interpFrames(ACTION,actionPhase);
@@ -159,6 +184,6 @@ export function createEngine(data,{temperature=8.0}={}){
   // blend 현재 재생 애니메이션·위상 — FBX 클립을 같은 애니/위상으로 재생시키기 위해 노출
   function blendState(){return blendStateObj;}
   function blendFrac(){return blendStateObj.frac;}   // 하위호환
-  return {ROM,MAPPED,LEGS,POSES,WALK,refH,refA0,refA,BILATERAL,
+  return {ROM,MAPPED,LEGS,POSES,WALK,refH,refA0,refA,BILATERAL,ACTION_SIG,MAPPED_POS,ACTION_NAME,
           recenter,transformDirect,transformKeyframe,transformBlend,resetBlend,blendFrac,blendState};
 }
