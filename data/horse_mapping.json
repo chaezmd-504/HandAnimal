@@ -89,14 +89,14 @@
     "spine_003": {
       "hand_dof_idx": 16,
       "hand_dof_name": "pinky_cmc",
-      "scale_factor": 2.0,
+      "scale_factor": 1.1667,
       "Q_score": 3.8676,
       "hand": "right"
     },
     "spine_007": {
       "hand_dof_idx": 12,
       "hand_dof_name": "middle_dip",
-      "scale_factor": 0.6667,
+      "scale_factor": 0.3889,
       "Q_score": 3.5565,
       "hand": "right"
     },
@@ -110,7 +110,7 @@
     "spine_008": {
       "hand_dof_idx": 7,
       "hand_dof_name": "index_mcp",
-      "scale_factor": 1.4178,
+      "scale_factor": 0.3889,
       "Q_score": 3.4515,
       "hand": "right"
     },
@@ -124,14 +124,14 @@
     "spine": {
       "hand_dof_idx": 19,
       "hand_dof_name": "pinky_dip",
-      "scale_factor": 0.4725,
+      "scale_factor": 0.4375,
       "Q_score": 3.708,
       "hand": "right"
     },
     "scull": {
       "hand_dof_idx": 9,
       "hand_dof_name": "index_dip",
-      "scale_factor": 1.0244,
+      "scale_factor": 0.3889,
       "Q_score": 3.735,
       "hand": "right"
     }
