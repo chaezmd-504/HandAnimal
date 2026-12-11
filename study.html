@@ -54,7 +54,8 @@
     <div class="methodhdr"><span class="pill" id="introPill">방식</span><h2 id="introTitle" style="margin:0"></h2></div>
     <p class="sub" id="introDesc"></p>
     <p class="sub" id="introTask"></p>
-    <button id="introStart">바로 시작</button>
+    <div id="introGuide" style="margin:10px 0;padding:12px;background:#12161c;border-radius:8px;font-size:.86rem;line-height:1.5"></div>
+    <button id="introStart">이해했어요 — 시작</button>
     <span class="progress" id="introProg"></span>
   </div>
 
@@ -120,13 +121,69 @@ const round2=v=>Math.round(v*100)/100;
 const $=id=>document.getElementById(id);
 
 // ───────── 데이터 로드 + 엔진 생성 ─────────
-let E=null;
+let E=null, MAPPING=null;
 async function loadEngine(){
   const names=ANIMAL==="horse"
     ? ["horse_mapping","horse","horse_poses","bone_map_horse"]
     : ["spider_mapping","spider","spider_poses","bone_map_spider"];
   const [mapping,skeleton,poses,bone]=await Promise.all(names.map(n=>fetch(`data/${n}.json`).then(r=>r.json())));
+  MAPPING=mapping;
   E=createEngine({mapping,skeleton,poses,bone},{temperature:8.0});
+}
+
+// ───────── 조작 안내 (매핑 JSON에서 손가락→부위 자동 생성) ─────────
+const FINGER_KO={thumb:"엄지",index:"검지",middle:"중지",ring:"약지",pinky:"소지",wrist:"손목"};
+const HAND_KO={left:"왼손",right:"오른손"};
+function _fingerOf(dofName){return (dofName||"").split("_")[0];}
+function _partName(jid){
+  const low=jid.toLowerCase();
+  if(ANIMAL==="spider"){
+    const b=low.replace(/^([lr])_/,"").replace(/_([lr])$/,"");
+    const m=b.match(/^leg(?:_0*(\d+))?$/);
+    if(m)return (m[1]?(+m[1]+1):1)+"번 다리";
+    return b;
+  }
+  // 말: 좌우 구분 유지 (오른손이 양쪽 다리를 다 조작하므로)
+  const side=low.endsWith("_l")?"왼":low.endsWith("_r")?"오른":"";
+  if(low.startsWith("front_thigh"))return "앞 "+side+"다리";
+  if(low.startsWith("thigh"))return "뒤 "+side+"다리";
+  if(low==="scull")return "머리 (위/아래)";
+  return jid;
+}
+function buildGuideHTML(method){
+  if(method==="blend"){
+    return `<b>조작법</b><br>• 손을 움직여 ${A}을(를) 걷게 하세요 — <b>많이·빠르게 움직일수록 빨리</b> 걷습니다.<br>`
+      +`• 손을 <b>앞으로 빠르게 휙</b> 내지르면 공격 동작이 나옵니다.<br>• 정해진 목표는 없고 20초간 자유롭게 해보면 됩니다.`;
+  }
+  const order=["index","middle","ring","pinky","thumb","wrist"];
+  let tbl;
+  if(ANIMAL==="spider"){
+    // 좌우 대칭 → 손가락별 1줄 (양손 동일)
+    const byF={};
+    for(const jid in (MAPPING.mapping||{})){
+      const fg=_fingerOf(MAPPING.mapping[jid].hand_dof_name);
+      (byF[fg]=byF[fg]||new Set()).add(_partName(jid));
+    }
+    const rows=order.filter(f=>byF[f]).map(f=>`<tr><td style="white-space:nowrap">${FINGER_KO[f]}</td><td>${[...byF[f]].join(", ")}</td></tr>`).join("");
+    tbl=`<table style="margin-top:8px"><tr><th>손가락 (양손)</th><th>${A}의 어디</th></tr>${rows}</table>`;
+  }else{
+    // 말: 손별로 묶어 표시 (오른손=다리, 왼손=머리)
+    const byHand={left:{},right:{}};
+    for(const jid in (MAPPING.mapping||{})){
+      const info=MAPPING.mapping[jid];const h=info.hand||"right";const fg=_fingerOf(info.hand_dof_name);
+      (byHand[h][fg]=byHand[h][fg]||new Set()).add(_partName(jid));
+    }
+    const section=(h)=>{
+      const rows=order.filter(f=>byHand[h][f]).map(f=>`<tr><td style="white-space:nowrap">${FINGER_KO[f]}</td><td>${[...byHand[h][f]].join(", ")}</td></tr>`).join("");
+      return rows?`<div style="margin-top:6px"><b>${HAND_KO[h]}</b><table><tr><th>손가락</th><th>${A}의 어디</th></tr>${rows}</table></div>`:"";
+    };
+    tbl=section("right")+section("left");
+  }
+  if(method==="keyframe"){
+    return `<b>조작법</b> — 손 <b>전체 모양</b>과 가장 비슷한 ${A} 포즈가 나타납니다. 주먹·펼치기 등 여러 손모양을 바꿔가며 회색 목표와 같은 포즈를 찾으세요.`
+      +`<br><span style="color:var(--mut)">참고: 손가락은 대략 아래 부위와 연관됩니다.</span>`+tbl;
+  }
+  return `<b>조작법</b> — 손을 자연스럽게 편 자세를 기준으로, <b>손가락을 굽히거나 펴면</b> 아래 부위가 그만큼 움직입니다.`+tbl;
 }
 
 // ───────── 3D 아바타 렌더 (avatar3d.js: 거미=aim / 말=진짜축) ─────────
@@ -207,6 +264,7 @@ function startIntro(){
   const m=state.order[state.mi];state.method=m;const info=METHOD_INFO[m];
   $("introPill").textContent=m.toUpperCase();$("introTitle").textContent=info.title;
   $("introDesc").textContent=info.desc;$("introTask").textContent="과제: "+info.task;
+  $("introGuide").innerHTML=buildGuideHTML(m);
   $("introProg").textContent=`방식 ${state.mi+1} / ${state.order.length}`;
   showOnly("intro");
 }
