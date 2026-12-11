@@ -49,7 +49,7 @@ BETA_MAP = {
     "spider":     5.0,
     "butterfly":  0.0,
     "fish":       0.0,
-    # horse: wrist 과배정 방지를 위해 beta=5.0 적용
+    # horse: beta=5(wrist 억제) + κ(엄지·pinky_cmc 억제) → 손가락 굴신 전용(study handFromFlex 재현 가능)
     "horse":      5.0,
 }
 

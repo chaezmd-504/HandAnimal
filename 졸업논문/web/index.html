@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>손으로 거미 움직이기 — 사용자 평가</title>
+<style>
+  :root{--bg:#f7f8fa;--fg:#1a1a1a;--muted:#5b6168;--card:#fff;--rule:#e2e5e9;--accent:#1f5fa6;}
+  @media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e8eaed;--muted:#9aa2ab;--card:#1e2126;--rule:#2b2f35;--accent:#6fa8e6;}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;line-height:1.7;}
+  .wrap{max-width:560px;margin:0 auto;padding:48px 20px 80px;}
+  h1{font-size:1.5rem;margin:0 0 6px;letter-spacing:-.01em;}
+  .sub{color:var(--muted);font-size:.95rem;margin:0 0 28px;}
+  .card{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:22px 24px;margin:16px 0;}
+  .step{display:inline-block;font-size:.78rem;font-weight:700;color:var(--accent);
+    background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:999px;padding:2px 10px;margin-bottom:8px;}
+  .card h2{font-size:1.12rem;margin:4px 0 6px;}
+  .card p{margin:4px 0 16px;color:var(--muted);font-size:.92rem;}
+  a.btn{display:block;text-align:center;text-decoration:none;font-weight:700;font-size:1rem;
+    padding:13px;border-radius:10px;background:var(--accent);color:#fff;}
+  a.btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent);}
+  ul{color:var(--muted);font-size:.9rem;padding-left:1.2em;margin:10px 0 0;}
+  li{margin:4px 0;}
+  footer{margin-top:32px;color:var(--muted);font-size:.82rem;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>손으로 거미 움직이기 🕷️</h1>
+  <p class="sub">RGB 웹캠으로 손을 움직여 동물 아바타를 제어하는 연구의 사용자 평가입니다. 약 10~15분 소요됩니다.</p>
+
+  <div class="card">
+    <span class="step">먼저</span>
+    <h2>1. 사전 점검</h2>
+    <p>카메라와 양손 인식이 잘 되는지 1분 안에 확인합니다. 본 실험 전에 꼭 먼저 해주세요.</p>
+    <a class="btn ghost" href="check.html">사전 점검 열기</a>
+  </div>
+
+  <div class="card">
+    <span class="step">그다음</span>
+    <h2>2. 본 실험</h2>
+    <p>세 가지 제어 방식으로 목표 자세를 따라 하고, 각 방식마다 짧은 설문에 응답합니다. 끝나면 결과 CSV를 저장해 전달해 주세요.</p>
+    <a class="btn" href="study.html">실험 시작</a>
+  </div>
+
+  <div class="card">
+    <h2>준비물 · 안내</h2>
+    <ul>
+      <li>밝은 곳에서 상반신과 양손이 카메라에 보이도록 앉아주세요.</li>
+      <li>카메라 권한을 "허용"해 주세요. (영상은 저장·전송되지 않고, 기기 안에서만 처리됩니다.)</li>
+      <li>크롬(Chrome) 최신 버전을 권장합니다.</li>
+      <li>마지막 화면에서 <b>CSV 저장</b> 버튼을 눌러 받은 파일을 연구자에게 보내주세요.</li>
+    </ul>
+  </div>
+
+  <footer>경희대학교 졸업논문 · 강채원</footer>
+</div>
+</body>
+</html>

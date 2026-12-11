@@ -1,0 +1,204 @@
+{
+  "animal": "horse",
+  "mode": "bilateral",
+  "mapping": {
+    "thigh_l": {
+      "hand_dof_idx": 7,
+      "hand_dof_name": "index_mcp",
+      "scale_factor": 0.7589,
+      "Q_score": 3.3935,
+      "hand": "left",
+      "chain_followers": [
+        {
+          "id": "shoulder_l",
+          "ratio": 0.3
+        },
+        {
+          "id": "shin_l",
+          "ratio": 0.5
+        },
+        {
+          "id": "foot_l",
+          "ratio": 0.2
+        }
+      ]
+    },
+    "thigh_r": {
+      "hand_dof_idx": 12,
+      "hand_dof_name": "middle_dip",
+      "scale_factor": 0.6811,
+      "Q_score": 3.6343,
+      "hand": "left",
+      "chain_followers": [
+        {
+          "id": "shoulder_r",
+          "ratio": 0.3
+        },
+        {
+          "id": "shin_r",
+          "ratio": 0.5
+        },
+        {
+          "id": "foot_r",
+          "ratio": 0.2
+        }
+      ]
+    },
+    "front_thigh_l": {
+      "hand_dof_idx": 10,
+      "hand_dof_name": "middle_mcp",
+      "scale_factor": 0.5956,
+      "Q_score": 3.3074,
+      "hand": "left",
+      "chain_followers": [
+        {
+          "id": "front_shoulder_l",
+          "ratio": 0.3
+        },
+        {
+          "id": "front_shin_l",
+          "ratio": 0.5
+        },
+        {
+          "id": "front_foot_l",
+          "ratio": 0.2
+        }
+      ]
+    },
+    "front_thigh_r": {
+      "hand_dof_idx": 9,
+      "hand_dof_name": "index_dip",
+      "scale_factor": 0.7378,
+      "Q_score": 3.6036,
+      "hand": "left",
+      "chain_followers": [
+        {
+          "id": "front_shoulder_r",
+          "ratio": 0.3
+        },
+        {
+          "id": "front_shin_r",
+          "ratio": 0.5
+        },
+        {
+          "id": "front_foot_r",
+          "ratio": 0.2
+        }
+      ]
+    },
+    "spine_003": {
+      "hand_dof_idx": 16,
+      "hand_dof_name": "pinky_cmc",
+      "scale_factor": 2.0,
+      "Q_score": 3.8676,
+      "hand": "right"
+    },
+    "spine_007": {
+      "hand_dof_idx": 12,
+      "hand_dof_name": "middle_dip",
+      "scale_factor": 0.6667,
+      "Q_score": 3.5565,
+      "hand": "right"
+    },
+    "spine_002": {
+      "hand_dof_idx": 17,
+      "hand_dof_name": "pinky_mcp",
+      "scale_factor": 0.3,
+      "Q_score": 3.406,
+      "hand": "right"
+    },
+    "spine_008": {
+      "hand_dof_idx": 7,
+      "hand_dof_name": "index_mcp",
+      "scale_factor": 1.4178,
+      "Q_score": 3.4515,
+      "hand": "right"
+    },
+    "spine_001": {
+      "hand_dof_idx": 18,
+      "hand_dof_name": "pinky_pip",
+      "scale_factor": 0.345,
+      "Q_score": 2.9337,
+      "hand": "right"
+    },
+    "spine": {
+      "hand_dof_idx": 19,
+      "hand_dof_name": "pinky_dip",
+      "scale_factor": 0.4725,
+      "Q_score": 3.708,
+      "hand": "right"
+    },
+    "scull": {
+      "hand_dof_idx": 9,
+      "hand_dof_name": "index_dip",
+      "scale_factor": 1.0244,
+      "Q_score": 3.735,
+      "hand": "right"
+    }
+  },
+  "reference_pose_H": {
+    "left": {
+      "middle_dip": 60.98,
+      "wrist_flex": 0.0,
+      "wrist_dev": 0.0,
+      "pinky_mcp": 26.64,
+      "ring_mcp": 10.0,
+      "thumb_abd": 15.0,
+      "ring_pip": 10.0,
+      "index_dip": 27.58,
+      "ring_dip": 10.0,
+      "pinky_pip": 43.04,
+      "pinky_cmc": 9.04,
+      "thumb_mcp": 20.0,
+      "index_mcp": 55.19,
+      "pinky_dip": 18.41,
+      "thumb_ip": 15.0,
+      "thumb_cmc": 20.0,
+      "wrist_rot": 0.0,
+      "middle_pip": 10.0,
+      "index_pip": 10.0,
+      "middle_mcp": 36.95
+    },
+    "right": {
+      "middle_dip": 60.98,
+      "wrist_flex": 0.0,
+      "wrist_dev": 0.0,
+      "pinky_mcp": 26.64,
+      "ring_mcp": 10.0,
+      "thumb_abd": 15.0,
+      "ring_pip": 10.0,
+      "index_dip": 27.58,
+      "ring_dip": 10.0,
+      "pinky_pip": 43.04,
+      "pinky_cmc": 9.04,
+      "thumb_mcp": 20.0,
+      "index_mcp": 55.19,
+      "pinky_dip": 18.41,
+      "thumb_ip": 15.0,
+      "thumb_cmc": 20.0,
+      "wrist_rot": 0.0,
+      "middle_pip": 10.0,
+      "index_pip": 10.0,
+      "middle_mcp": 36.95
+    }
+  },
+  "reference_pose_A": {
+    "thigh_l": -12.05,
+    "thigh_r": 26.36,
+    "front_thigh_l": 10.4,
+    "front_thigh_r": -6.83,
+    "spine_003": -1.79,
+    "spine_007": 0.63,
+    "spine_002": -1.67,
+    "spine_008": 0.0,
+    "spine_001": 3.83,
+    "spine": 13.19,
+    "scull": -4.32
+  },
+  "Q_score_reference": 6.0576,
+  "bilateral_balance": {
+    "n_left": 4,
+    "n_right": 7,
+    "balanced": true
+  }
+}

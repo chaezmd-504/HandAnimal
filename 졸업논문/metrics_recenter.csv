@@ -1,0 +1,5 @@
+﻿animal,variant,sat_rate,coverage,jerk_rms,resp_corr,gain
+spider,before,0.1339,0.3509,1537.7918,0.6279,0.5705
+spider,after,0.0168,0.3896,1371.9010,0.6645,0.6669
+horse,before,0.1670,0.1992,1394.2143,0.2375,0.1616
+horse,after,0.0087,0.3239,983.1889,0.3600,0.2574

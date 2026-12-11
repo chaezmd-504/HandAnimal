@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>거미 3D 모델 리깅 테스트</title>
+<style>
+  body{margin:0;background:#15171a;color:#e8eaed;font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;}
+  #c{width:100vw;height:100vh;display:block;}
+  .panel{position:fixed;top:0;left:0;max-width:340px;max-height:100vh;overflow:auto;
+    background:rgba(20,22,26,.92);padding:14px 16px;font-size:13px;line-height:1.5;border-right:1px solid #2b2f35;}
+  h1{font-size:15px;margin:0 0 8px;}
+  label{display:block;margin:10px 0 3px;color:#9aa2ab;font-size:12px;}
+  select,input[type=range]{width:100%;}
+  button{margin:4px 4px 0 0;padding:5px 9px;background:#2b2f35;color:#e8eaed;border:1px solid #3a3f46;border-radius:6px;cursor:pointer;font-size:12px;}
+  button.on{background:#1f5fa6;border-color:#1f5fa6;}
+  #log{margin-top:10px;font-family:ui-monospace,monospace;font-size:11px;color:#9aa2ab;white-space:pre-wrap;}
+  .ok{color:#27ae60;} .err{color:#e06c6c;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel">
+  <h1>🕷️🐴 3D 리깅 테스트</h1>
+  <div>동물: <a href="?animal=spider&v=11">🕷️ 거미</a> · <a href="?animal=horse&v=11">🐴 말</a></div>
+  <div>마우스 드래그=회전, 휠=줌</div>
+
+  <label>목표 포즈</label>
+  <select id="tsel"></select>
+
+  <label>포즈 세기 (0=기본자세 → 1=목표)</label>
+  <input type="range" id="amt" min="0" max="1" step="0.02" value="0">
+
+  <label>회전 축 부호 뒤집기 (방향 틀리면 눌러보기)</label>
+  <div>
+    <button id="flipX">X 반전</button>
+    <button id="flipY">Y 반전</button>
+    <button id="flipZ">Z 반전</button>
+  </div>
+  <label>축 교환 (Unity축 → three축이 다르면)</label>
+  <div>
+    <button data-map="XYZ" class="on">X→X Y→Y Z→Z</button>
+    <button data-map="XZY">Y↔Z</button>
+    <button data-map="ZYX">X↔Z</button>
+  </div>
+  <label>★★ 방식 (이게 핵심)</label>
+  <div>
+    <button id="mAim" class="on">다리 숙이기 (aim·떠오름 없음)</button>
+    <button id="mAxis">축 회전 (기존)</button>
+  </div>
+
+  <label>렌더 축 (축 회전 방식일 때만)</label>
+  <div>
+    <button id="axreal" class="on">진짜축 (Walk 추출)</button>
+    <button id="axcard">정축 X/Y/Z (기존·틀림)</button>
+  </div>
+
+  <label>좌우 대칭 보정 (한쪽 다리만 반대로 굽으면)</label>
+  <div>
+    <button id="mirL">L측 반전</button>
+    <button id="mirR">R측 반전</button>
+  </div>
+
+  <label>★ 원본 FBX 애니메이션 재생 (슬라이더로 스크럽 — 다리가 정확히 움직이는지 확인)</label>
+  <select id="csel"><option value="-1">(안 씀 — 매핑 포즈)</option></select>
+
+  <div id="log">로딩 중…</div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createEngine } from "./engine.js";
+import { pickTargets } from "./study_logic.js";
+
+const log = (m, cls="") => { const d=document.getElementById("log"); d.innerHTML += `\n${cls?`<span class="${cls}">${m}</span>`:m}`; };
+const AX = { X:new THREE.Vector3(1,0,0), Y:new THREE.Vector3(0,1,0), Z:new THREE.Vector3(0,0,1) };
+
+// ── three 기본 셋업 ─────────────────────────────────────────
+const canvas=document.getElementById("c");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(devicePixelRatio);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x15171a);
+const camera=new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100000);
+const controls=new OrbitControls(camera, canvas);
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+const dir=new THREE.DirectionalLight(0xffffff, 1.0); dir.position.set(1,2,1); scene.add(dir);
+function resize(){ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+// ── 상태 ────────────────────────────────────────────────────
+let bones={}, bonesNorm={};   // boneName -> {bone,rest}; bonesNorm 은 정규화키(점·대소문자 무시) 매칭용
+const norm = s => (s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+let jointMap={};      // jointId -> { axis, boneName }
+let targets=[];       // [{name,pose}]
+const flip={X:1,Y:1,Z:1};
+let axMap="XYZ";      // Unity축 → three축 재배치
+let mirrorL=false, mirrorR=false;   // 좌/우 한쪽만 부호 반전(거울상 리그 보정)
+let mixer=null, clips=[], curClip=null, curAction=null;   // 원본 FBX 애니메이션 재생용
+let trueAxis={}, useTrueAxis=true;   // Walk에서 추출한 뼈별 진짜 회전축 / 정축 토글
+let bodyCenter=new THREE.Vector3();  // 몸 중심(웅크림 방향 부호 통일용)
+let legAim={}, aimMode=true;         // 다리를 아래+안쪽으로 직접 겨냥하는 방식(기본 ON)
+
+// ── 동물 선택 ───────────────────────────────────────────────
+const ANIMAL=(new URLSearchParams(location.search).get("animal")||"spider").toLowerCase();
+const CFG={
+  spider:{ model:"models/spider.fbx", files:["spider_mapping","spider","spider_poses","bone_map_spider"], walk:/walk/i,            aim:true  },
+  horse: { model:"models/horse.fbx",  files:["horse_mapping","horse","horse_poses","bone_map_horse"],     walk:/walk|run|gallop/i, aim:false },
+}[ANIMAL];
+if(!CFG){ log("알 수 없는 animal: "+ANIMAL+" (spider|horse)","err"); throw new Error("bad animal"); }
+aimMode=CFG.aim;
+document.getElementById("mAim").classList.toggle("on", aimMode);
+document.getElementById("mAxis").classList.toggle("on", !aimMode);
+document.getElementById("mAim").disabled = (ANIMAL!=="spider");   // aim(아래로 숙이기)은 거미 전용
+document.title=`${ANIMAL} 3D 리깅 테스트`;
+
+// ── 데이터 + 엔진 + 목표 로드 ───────────────────────────────
+const J=p=>fetch(p).then(r=>r.json());
+const [mapping,skeleton,poses,bone]=await Promise.all(CFG.files.map(f=>J(`data/${f}.json`)));
+const E=createEngine({mapping,skeleton,poses,bone},{temperature:8});
+targets=pickTargets(E, 3);
+for(const [jid,info] of Object.entries(bone.joint_map||{})){
+  jointMap[jid]={ axis:(info.axis||"X").toUpperCase(), boneName:(info.unity_path||"").split("/").pop() };
+}
+const tsel=document.getElementById("tsel");
+const csel=document.getElementById("csel");
+targets.forEach((t,i)=>{const o=document.createElement("option");o.value=i;o.textContent=t.name;tsel.appendChild(o);});
+
+// ── FBX 로드 ────────────────────────────────────────────────
+new FBXLoader().load(CFG.model, (obj)=>{
+  scene.add(obj);
+  // 바운딩박스로 카메라 맞춤
+  const box=new THREE.Box3().setFromObject(obj); const size=box.getSize(new THREE.Vector3()); const ctr=box.getCenter(new THREE.Vector3());
+  bodyCenter.copy(ctr);
+  const maxd=Math.max(size.x,size.y,size.z)||1;
+  controls.target.copy(ctr); camera.position.set(ctr.x+maxd*1.2, ctr.y+maxd*0.6, ctr.z+maxd*1.6); controls.update();
+  // 뼈 수집 + rest 저장
+  let found=0, miss=[];
+  obj.traverse(o=>{ if(o.isBone||o.type==="Bone"){ const rec={bone:o, rest:o.quaternion.clone()}; bones[o.name]=rec; bonesNorm[norm(o.name)]=rec; } });
+  const wantNames=new Set(Object.values(jointMap).map(j=>j.boneName));
+  for(const n of wantNames){ if(bonesNorm[norm(n)]) found++; else miss.push(n); }
+  document.getElementById("log").innerHTML="";
+  log(`FBX 로드 OK. 뼈 총 ${Object.keys(bones).length}개`, "ok");
+  log(`매핑 뼈 ${wantNames.size}개 중 ${found}개 찾음 (정규화 매칭)`, found===wantNames.size?"ok":"err");
+  if(miss.length) log(`못 찾은 뼈: ${miss.slice(0,12).join(", ")}${miss.length>12?" …":""}`, "err");
+  log(`모델 크기≈${maxd.toFixed(0)} — 안 보이면 휠로 줌`);
+  // 원본 FBX 애니메이션 수집 + 드롭다운
+  clips=obj.animations||[];
+  mixer=new THREE.AnimationMixer(obj);
+  const walk=clips.find(c=>CFG.walk.test(c.name))||clips.find(c=>/attack|run|idle/i.test(c.name))||clips[0];
+  if(walk){ trueAxis=extractAxes(walk); }   // Walk에서 각 뼈 "진짜 회전축" 추출
+  let flipped=0;
+  try{ flipped=orientAxesTuck(); }catch(e){ log("⚠ orientAxesTuck 오류: "+e.message, "err"); }
+  // ★ 중요 로그를 맨 위에 (뼈 리스트에 묻히지 않게)
+  buildLegAim();   // 각 다리의 "아래+안쪽" 겨냥 방향 미리 계산
+  log(`★ 진짜축 추출 ${Object.keys(trueAxis).length}개 · 방향통일 ${flipped}개 · 겨냥(aim) 다리 ${Object.keys(legAim).length}개`, "ok");
+  log(`── FBX 애니메이션 ${clips.length}개 ──`, clips.length?"ok":"err");
+  clips.forEach((c,i)=>{ log(`  [${i}] "${c.name}" · ${c.duration.toFixed(2)}s · ${c.tracks.length}트랙`);
+    const o=document.createElement("option"); o.value=i; o.textContent=`${c.name} (${c.duration.toFixed(1)}s)`; csel.appendChild(o); });
+  apply();
+  log(`── (참고) 실제 FBX 뼈 이름 ──\n${Object.keys(bones).join(", ")}`);
+}, undefined, (err)=>{ log("FBX 로드 실패: "+err, "err"); });
+
+// 다리 끝(말단 자식 뼈)의 월드 좌표
+function tipOf(bone){ let c=bone; for(let i=0;i<4;i++){ const ch=c.children.find(x=>x.isBone); if(!ch)break; c=ch; } return c.getWorldPosition(new THREE.Vector3()); }
+
+// 각 다리를 "아래+몸안쪽"으로 직접 숙이기 위한 사전계산 (rest 기준, 축/부호 추측 없음)
+function buildLegAim(){
+  const DOWN=new THREE.Vector3(0,-1,0); legAim={};
+  for(const jm of Object.values(jointMap)){
+    const rec=bonesNorm[norm(jm.boneName)]; if(!rec) continue;
+    rec.bone.updateWorldMatrix(true,true);
+    const bp=rec.bone.getWorldPosition(new THREE.Vector3());
+    const tip=tipOf(rec.bone);
+    const curDir=tip.clone().sub(bp); if(curDir.lengthSq()<1e-8) continue; curDir.normalize();
+    const inward=new THREE.Vector3(bodyCenter.x-bp.x,0,bodyCenter.z-bp.z);
+    if(inward.lengthSq()<1e-8) inward.set(-curDir.x,0,-curDir.z);
+    inward.normalize();
+    const targetDir=DOWN.clone().add(inward.multiplyScalar(0.45)).normalize();  // 아래 + 안쪽 살짝
+    const pq=rec.bone.parent.getWorldQuaternion(new THREE.Quaternion());
+    legAim[jm.boneName]={bone:rec.bone, rest:rec.rest.clone(), parentWQ:pq, curDir, targetDir};
+  }
+}
+// 각 다리의 진짜축 부호를 통일: +각도로 돌렸을 때 다리 끝이 "아래로(-Y) + 몸 중심으로(수평거리↓)" 가도록
+function orientAxesTuck(){
+  let flipped=0;
+  for(const jm of Object.values(jointMap)){
+    const rec=bonesNorm[norm(jm.boneName)]; const ax=trueAxis[norm(jm.boneName)];
+    if(!rec||!ax) continue;
+    rec.bone.updateWorldMatrix(true,true);
+    const p0=tipOf(rec.bone);
+    const q=new THREE.Quaternion().setFromAxisAngle(ax, 12*Math.PI/180);
+    rec.bone.quaternion.copy(rec.rest).multiply(q); rec.bone.updateWorldMatrix(false,true);
+    const p1=tipOf(rec.bone);
+    rec.bone.quaternion.copy(rec.rest); rec.bone.updateWorldMatrix(false,true);  // 복원
+    const dY=p1.y-p0.y;   // 아래로 가면 음수(좋음)
+    const r0=Math.hypot(p0.x-bodyCenter.x,p0.z-bodyCenter.z), r1=Math.hypot(p1.x-bodyCenter.x,p1.z-bodyCenter.z);
+    const dR=r1-r0;       // 몸쪽으로 가면 음수(좋음)
+    const tuckScore=dY+dR*0.5;   // 음수면 +각도가 이미 웅크림 방향
+    if(tuckScore>0){ ax.multiplyScalar(-1); flipped++; }   // 양수면 부호 뒤집어 +를 웅크림으로
+  }
+  return flipped;
+}
+
+// 클립에서 각 뼈의 주된 회전축(bone-local 단위벡터) 추출: 첫 프레임 대비 최대 각도 delta 의 축
+function extractAxes(clip){
+  const map={};
+  for(const tr of clip.tracks){
+    if(!/\.quaternion$/.test(tr.name)) continue;
+    const bname=tr.name.replace(/\.quaternion$/,"").split("/").pop();
+    const v=tr.values, n=Math.floor(v.length/4); if(n<2) continue;
+    const q0=new THREE.Quaternion(v[0],v[1],v[2],v[3]).invert();
+    let bestAng=0,best=null;
+    for(let i=1;i<n;i++){
+      const qi=new THREE.Quaternion(v[i*4],v[i*4+1],v[i*4+2],v[i*4+3]);
+      const d=q0.clone().multiply(qi); const ang=2*Math.acos(Math.min(1,Math.abs(d.w)));
+      if(ang>bestAng){ bestAng=ang; best=d; }
+    }
+    if(best){ const s=Math.sqrt(Math.max(0,1-best.w*best.w)); if(s>1e-5){
+      let ax=new THREE.Vector3(best.x/s,best.y/s,best.z/s); if(best.w<0) ax.multiplyScalar(-1);
+      map[norm(bname)]=ax; } }
+  }
+  return map;
+}
+
+// ── 포즈 적용 ───────────────────────────────────────────────
+function applyAxis(name){ // Unity축 교환
+  if(axMap==="XZY") return name==="Y"?"Z":name==="Z"?"Y":name;
+  if(axMap==="ZYX") return name==="X"?"Z":name==="Z"?"X":name;
+  return name;
+}
+function apply(){
+  if(!Object.keys(bones).length) return;
+  const amt=+document.getElementById("amt").value;
+  // 원본 애니메이션 모드: 선택된 클립을 슬라이더 위치로 스크럽
+  if(curClip && curAction && mixer){ curAction.time = amt*curClip.duration; mixer.update(0); return; }
+  const tgt=targets[+tsel.value||0]; if(!tgt) return;
+  // ── 겨냥(aim) 방식: 각 다리를 아래+안쪽으로 직접 숙임 (떠오름 불가) ──
+  if(aimMode){
+    const IDENT=new THREE.Quaternion();
+    for(const [jid,jm] of Object.entries(jointMap)){
+      const a=legAim[jm.boneName]; if(!a) continue;
+      // 좌우 대칭: 거울쌍(l_*↔r_*) 숙임량을 평균 → 양쪽 같게
+      const mir = jid[0]==="l" ? "r"+jid.slice(1) : jid[0]==="r" ? "l"+jid.slice(1) : jid;
+      const pv=Math.abs(tgt.pose[jid] ?? 0), pm=Math.abs(tgt.pose[mir] ?? pv);
+      const mag=Math.min(1, ((pv+pm)/2)/60);   // 목표 크기(좌우 평균) → 숙이는 정도
+      const qFull=new THREE.Quaternion().setFromUnitVectors(a.curDir, a.targetDir);
+      const qAmt=new THREE.Quaternion().slerpQuaternions(IDENT, qFull, amt*mag);
+      const restWorld=a.parentWQ.clone().multiply(a.rest);
+      const desired=qAmt.clone().multiply(restWorld);
+      a.bone.quaternion.copy(a.parentWQ.clone().invert().multiply(desired));
+    }
+    return;
+  }
+  for(const [jid,jm] of Object.entries(jointMap)){
+    const b=bonesNorm[norm(jm.boneName)]; if(!b) continue;
+    const angDeg=(tgt.pose[jid] ?? 0) * amt;      // pose=Idle 기준 delta → amt로 rest→목표 보간
+    const axName=applyAxis(jm.axis);
+    const tv=trueAxis[norm(jm.boneName)];
+    const axis=(useTrueAxis && tv) ? tv : (AX[axName]||AX.X);   // 진짜축 우선, 없으면 정축
+    const side=/^l/i.test(jm.boneName)?"L":/^r/i.test(jm.boneName)?"R":"";
+    let sign=flip[axName];
+    if(side==="L"&&mirrorL)sign*=-1;
+    if(side==="R"&&mirrorR)sign*=-1;
+    const q=new THREE.Quaternion().setFromAxisAngle(axis, angDeg*Math.PI/180*sign);
+    b.bone.quaternion.copy(b.rest).multiply(q);
+  }
+}
+tsel.onchange=apply; document.getElementById("amt").oninput=apply;
+for(const ax of ["X","Y","Z"]){ const el=document.getElementById("flip"+ax);
+  el.onclick=()=>{ flip[ax]*=-1; el.classList.toggle("on", flip[ax]<0); apply(); }; }
+for(const btn of document.querySelectorAll("[data-map]")){ btn.onclick=()=>{
+  document.querySelectorAll("[data-map]").forEach(b=>b.classList.remove("on")); btn.classList.add("on");
+  axMap=btn.dataset.map; apply(); }; }
+document.getElementById("mirL").onclick=(e)=>{ mirrorL=!mirrorL; e.target.classList.toggle("on",mirrorL); apply(); };
+document.getElementById("mirR").onclick=(e)=>{ mirrorR=!mirrorR; e.target.classList.toggle("on",mirrorR); apply(); };
+document.getElementById("mAim").onclick=(e)=>{ aimMode=true; e.target.classList.add("on"); document.getElementById("mAxis").classList.remove("on"); apply(); };
+document.getElementById("mAxis").onclick=(e)=>{ aimMode=false; e.target.classList.add("on"); document.getElementById("mAim").classList.remove("on"); apply(); };
+document.getElementById("axreal").onclick=(e)=>{ useTrueAxis=true; e.target.classList.add("on"); document.getElementById("axcard").classList.remove("on"); apply(); };
+document.getElementById("axcard").onclick=(e)=>{ useTrueAxis=false; e.target.classList.add("on"); document.getElementById("axreal").classList.remove("on"); apply(); };
+csel.onchange=()=>{ const i=+csel.value;
+  if(mixer) mixer.stopAllAction();
+  curClip = i>=0 ? clips[i] : null;
+  curAction = curClip ? mixer.clipAction(curClip) : null;
+  if(curAction){ curAction.play(); curAction.paused=true; }
+  else { for(const k in bones) bones[k].bone.quaternion.copy(bones[k].rest); }  // 매핑 모드 복귀: rest 복원
+  apply();
+};
+
+(function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene,camera); })();
+</script>
+</body>
+</html>

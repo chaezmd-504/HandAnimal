@@ -52,6 +52,24 @@ N_HAND = len(HAND_DOFS)  # 20
 W_F =  5.0    # F ∈ [0,1] 편안한 포즈일수록 Q 증가
 W_S =  0.8    # S는 dissimilarity → 목적함수에서 −S 사용
 W_C =  0.01   # C(ROM 겹침) 클수록 Q 증가
+W_V =  3.0    # V(자발적 조작가능성) 클수록 Q 증가 — 수치상 편안하나 조작 불가한 DOF 기피
+
+# ──────────────────────────────────────────────────────────────
+# V: 자발적 조작가능성 (voluntary controllability) κ_j ∈ (0,1]
+# ──────────────────────────────────────────────────────────────
+# 기존 C(ROM 겹침)는 "그 DOF를 사용자가 의도대로 움직일 수 있는가"를 반영하지 못해
+# 수치상 최적이나 조작 불가능한 배정(thumb 미세관절·pinky_cmc)을 낳았다(§4.4).
+# κ_j 는 ①독립적으로 수의 운동 가능한 정도 ②RGB 웹캠 추적·재현 신뢰도를 종합한 사전값.
+#   손가락 굴신(검지·중지) 高 / 약지·소지 中 / 엄지 미세관절·wrist_dev·pinky_cmc 低
+_DOF_CONTROLLABILITY: dict[str, float] = {
+    "wrist_flex": 0.85, "wrist_dev": 0.45, "wrist_rot": 0.75,
+    "thumb_cmc": 0.50, "thumb_abd": 0.30, "thumb_mcp": 0.45, "thumb_ip": 0.40,
+    "index_mcp": 1.00, "index_pip": 1.00, "index_dip": 0.95,
+    "middle_mcp": 0.95, "middle_pip": 0.95, "middle_dip": 0.90,
+    "ring_mcp": 0.85, "ring_pip": 0.85, "ring_dip": 0.80,
+    "pinky_cmc": 0.20, "pinky_mcp": 0.70, "pinky_pip": 0.70, "pinky_dip": 0.65,
+}
+KAPPA = np.array([_DOF_CONTROLLABILITY[d["name"]] for d in HAND_DOFS], dtype=float)  # (20,)
 
 # ──────────────────────────────────────────────────────────────
 # F 계산용 인덱스 / 비율  (수식 §4-2 IFA, §4-4 FA)

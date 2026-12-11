@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RGB 웹캠 기반 비인간형 동물 아바타의 실시간 손 제어 — 졸업논문</title>
+<meta name="claude:search" content="경희대학교 강채원의 졸업논문 초안. RGB 웹캠과 MediaPipe 손 추적으로 거미·말 같은 비인간형 동물 아바타를 실시간 제어하는 시스템을 다룬다. HandAvatar ILP 매핑 재구현, 관절 포화를 없애는 매핑 재설계, 그리고 Direct·Keyframe·Blend 세 제어 방식을 성능·사용성·임베디먼트로 비교하는 사용자 평가를 담은 학술 논문 형식의 읽기 문서다.">
+<style>
+  :root{
+    --bg:#ffffff; --fg:#1a1a1a; --muted:#5b6168; --rule:#e2e5e9;
+    --accent:#1f5fa6; --accent-soft:#eef4fb; --mark:#b45309; --mark-soft:#fdf6ec;
+    --todo:#7a1f6b; --todo-soft:#fbeef8; --code-bg:#f5f6f8; --tbl-head:#f0f3f7;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#15171a;--fg:#e8eaed;--muted:#9aa2ab;--rule:#2b2f35;--accent:#6fa8e6;
+      --accent-soft:#1b2838;--mark:#e0a048;--mark-soft:#2a2318;--todo:#e58fd4;
+      --todo-soft:#2a1b28;--code-bg:#1e2126;--tbl-head:#20242a;}
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:"Noto Serif KR",Georgia,"Times New Roman",serif;
+    line-height:1.72;font-size:16.5px;}
+  .wrap{max-width:820px;margin:0 auto;padding:56px 24px 120px;}
+  header.title{border-bottom:3px solid var(--fg);padding-bottom:22px;margin-bottom:8px;}
+  h1.ko{font-size:1.72rem;line-height:1.35;margin:0 0 6px;font-weight:800;letter-spacing:-.01em;}
+  h1.en{font-size:1.02rem;color:var(--muted);font-weight:600;margin:0 0 18px;font-style:italic;}
+  .byline{font-size:1rem;}
+  .byline b{font-size:1.08rem;}
+  .affil{color:var(--muted);font-size:.92rem;margin-top:3px;}
+  .status-note{background:var(--accent-soft);border:1px solid var(--rule);border-radius:10px;
+    padding:12px 16px;margin:22px 0 10px;font-size:.84rem;color:var(--muted);
+    font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;line-height:1.6;}
+  .status-note b{color:var(--fg);}
+  nav.toc{font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;font-size:.9rem;
+    background:var(--code-bg);border:1px solid var(--rule);border-radius:12px;padding:16px 20px;margin:26px 0;}
+  nav.toc h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+    margin:0 0 10px;border:0;padding:0;}
+  nav.toc ol{margin:0;padding-left:1.3em;columns:2;column-gap:28px;}
+  nav.toc a{color:var(--fg);text-decoration:none;}
+  nav.toc a:hover{color:var(--accent);text-decoration:underline;}
+  h2{font-size:1.28rem;font-weight:800;margin:46px 0 8px;padding-bottom:6px;
+    border-bottom:1px solid var(--rule);letter-spacing:-.01em;scroll-margin-top:16px;}
+  h3{font-size:1.06rem;font-weight:700;margin:28px 0 6px;color:var(--fg);}
+  h4{font-size:.98rem;font-weight:700;margin:18px 0 4px;color:var(--accent);}
+  p{margin:10px 0;}
+  .lead{font-size:1rem;}
+  .abstract{background:var(--code-bg);border-radius:12px;padding:20px 24px;margin:26px 0;}
+  .abstract h2{margin-top:0;border:0;padding:0;font-size:1.02rem;text-transform:uppercase;
+    letter-spacing:.08em;color:var(--muted);}
+  .kw{font-size:.9rem;color:var(--muted);margin-top:10px;}
+  .kw b{color:var(--fg);}
+  cite{color:var(--accent);font-style:normal;font-weight:600;cursor:default;}
+  code,.mono{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;
+    background:var(--code-bg);padding:1px 5px;border-radius:5px;font-size:.86em;}
+  .eq{background:var(--code-bg);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;
+    padding:12px 18px;margin:14px 0;font-family:"Cambria Math",Georgia,serif;font-size:1.02rem;
+    overflow-x:auto;}
+  .eq .no{float:right;color:var(--muted);font-size:.85rem;font-family:ui-sans-serif,sans-serif;}
+  .eq .where{display:block;color:var(--muted);font-size:.82rem;margin-top:6px;
+    font-family:ui-sans-serif,system-ui,sans-serif;}
+  table{border-collapse:collapse;width:100%;margin:16px 0;font-size:.9rem;
+    font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;}
+  th,td{border:1px solid var(--rule);padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:var(--tbl-head);font-weight:700;}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;}
+  .cap{font-size:.82rem;color:var(--muted);margin:4px 0 20px;font-family:ui-sans-serif,sans-serif;}
+  .todo,.chk{border-radius:10px;padding:12px 16px;margin:16px 0;font-size:.9rem;
+    font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;line-height:1.6;}
+  .todo{background:var(--todo-soft);border:1px dashed var(--todo);}
+  .todo b{color:var(--todo);}
+  .chk{background:var(--mark-soft);border:1px solid var(--mark);}
+  .chk b{color:var(--mark);}
+  .fig{background:var(--code-bg);border:1px solid var(--rule);border-radius:10px;
+    padding:14px 16px;margin:16px 0;font-size:.86rem;color:var(--muted);
+    font-family:ui-sans-serif,system-ui,sans-serif;}
+  .fig b{color:var(--fg);}
+  ul,ol{margin:10px 0;padding-left:1.4em;}
+  li{margin:5px 0;}
+  .refs{font-size:.86rem;line-height:1.6;}
+  .refs ol{padding-left:1.8em;}
+  .refs li{margin:7px 0;}
+  .refs b{color:var(--fg);}
+  hr.sec{border:0;border-top:1px solid var(--rule);margin:40px 0;}
+  sup{font-size:.72em;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="title">
+  <h1 class="ko">RGB 웹캠 기반 비인간형 동물 아바타의 실시간 손 제어:<br>매핑 재설계와 제어 방식에 대한 사용자 평가</h1>
+  <h1 class="en">Real-Time Hand-Based Control of Non-Humanoid Animal Avatars via RGB Webcam: Mapping Redesign and a User Evaluation of Control Methods</h1>
+  <div class="byline"><b>강채원 (Chaewon Kang)</b></div>
+  <div class="affil">경희대학교 &middot; 지도교수 오승재 &middot; 2026학년도 2학기 졸업논문</div>
+</header>
+
+<div class="status-note">
+  <b>문서 상태</b> — 본 문서는 <b>작성 중 초안</b>입니다. ✅ 표시 절은 본문이 작성되었고(내용은 보강·수정될 수 있음),
+  <b style="color:var(--todo)">⬜</b> 는 사용자 평가 데이터 수집 후 채우는 자리, <b style="color:var(--mark)">[확인]</b> 는 제출 전 검증 항목입니다.
+  인용 [n]은 참고문헌 번호에 대응합니다.
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s-abs">초록</a></li>
+    <li><a href="#s1">서론</a></li>
+    <li><a href="#s2">관련 연구</a></li>
+    <li><a href="#s3">시스템 및 방법</a></li>
+    <li><a href="#s4">오프라인 평가 결과</a></li>
+    <li><a href="#s5">사용자 평가</a></li>
+    <li><a href="#s6">논의</a></li>
+    <li><a href="#s7">결론 및 향후 과제</a></li>
+    <li><a href="#s-ref">참고문헌</a></li>
+  </ol>
+</nav>
+
+<section class="abstract" id="s-abs">
+  <h2>초록</h2>
+  <p class="lead">본 연구는 일반 RGB 웹캠과 손 추적만으로 거미·말과 같은 <b>비인간형 동물 아바타를 실시간 제어</b>하는
+  시스템을 대상으로, 선행 캡스톤에서 구축한 HandAvatar<cite>[1]</cite> 기반 매핑 파이프라인을 두 방향으로 확장한다.
+  첫째, 런타임 매핑에서 관찰된 <b>관절 포화(saturation)</b> 문제를 진단하고, 기준 포즈를 관절 가동범위(ROM)에
+  비례해 재정렬하는 <b>매핑 재설계</b>를 제안한다. 오프라인 측정에서 이 재설계는 포화율을 거미 13.4%→1.7%,
+  말 16.7%→0.9%로 낮추면서 입력–출력 응답성은 보존하였다. 둘째, 세 가지 런타임 제어 방식(Direct·Keyframe·Blend)을
+  <b>목표 포즈 따라가기 과제</b>로 비교하는 피험자 내 사용자 평가를 설계·수행하여, 과제 성능(완료시간·목표오차·
+  경로효율)과 사용성(SUS), 작업부하(NASA-TLX), 그리고 이 연구의 핵심 주장인 <b>임베디먼트/행위주체감</b>을
+  표준 설문으로 정량 측정하였다. <span style="color:var(--todo)">⬜ 참가자 N명 결과의 핵심 수치는 실험 후 기입.</span></p>
+  <p class="kw"><b>주제어</b> &nbsp;동물 아바타, 손 추적, 매핑 최적화, 임베디먼트, MediaPipe, 실시간 제어, 사용자 평가</p>
+</section>
+
+<hr class="sec">
+
+<!-- ===================== 1 ===================== -->
+<h2 id="s1">1. 서론 <span style="font-size:.7em;color:var(--muted)">✅</span></h2>
+
+<h3>1.1 연구 배경</h3>
+<p>가상 환경에서 사용자가 거미·말과 같은 비인간형 동물 아바타를 직접 제어하는 문제는, 인간의 손과 동물
+관절계 사이의 <b>구조적 불일치</b>에서 비롯된다. 거미는 8개의 다리에 각 3개의 관절을, 말은 네 다리와 다절
+척추·목·머리를 가지며, 이러한 관절 체계는 사람의 손가락과 일대일로 대응되지 않는다. 따라서 "어떤 손
+움직임으로 어떤 동물 관절을 제어할 것인가"라는 매핑 문제를 체계적으로 풀어야 한다. HandAvatar<cite>[1]</cite>는
+이 문제를 정수계획법(Integer Linear Programming, ILP)으로 정형화하고, 편안함(comfort)·구조유사성(structural
+similarity)·제어가능성(controllability)을 통합한 목적함수 <i>Q</i>를 최대화하는 최적 매핑을 자동 탐색한 최초의
+체계적 접근이다.</p>
+
+<p>비인간형 아바타를 제어하는 일의 의의는 단순한 조작을 넘어 <b>임베디먼트(embodiment)</b>에 있다. 동물
+아바타는 신체 소유감(body ownership)의 잠재력이 과소평가되어 왔으며<cite>[18]</cite>, 신체에 본래 없는 여분의
+부위(꼬리·여분의 다리)라도 <b>실시간 동기(synchronous) 제어</b>가 이루어지면 소유감과 행위주체감(agency)이
+발생한다는 것이 선행 연구에서 보고되었다<cite>[19]</cite>. 즉 "손으로 동물의 다리를 움직인다"는 접근의 궁극적
+가치는, 사용자가 그 몸을 자기 몸처럼 느끼는지에 달려 있다. 이 관점은 본 연구가 성능뿐 아니라 임베디먼트를
+평가 지표로 삼는 이유가 된다.</p>
+
+<h3>1.2 선행 캡스톤의 범위와 한계</h3>
+<p>선행 캡스톤은 HandAvatar의 전체 파이프라인(<i>Q</i> 목적함수, ILP 최적화, 기준 포즈 결정, 런타임 변환)을
+소스코드 공개 없이 <b>논문 수식만으로 RGB 환경에 독립 재구현</b>하였다. 구체적으로 (i) MediaPipe<cite>[17]</cite>
+기반 20자유도(DOF) 기하 추출로 Depth 카메라 의존을 제거하고, (ii) 거미·말 아바타에 대한 양손 기반 자동 매핑을
+완성했으며, (iii) Direct·Keyframe·Blend 세 가지 런타임 제어와 Walk cursor·Gaze 기반 로코모션을 구현하였다.</p>
+<p>매핑은 ILP로 <b>대표 관절</b>을 손 DOF에 배정하고, 같은 체인(한 다리·척추)의 나머지 관절은 그 대표 관절을
+일정 비율로 따라가는 <b>체인 팔로워(chain follower)</b>로 구동한다. 현재 설정에서 거미는 직접 매핑 8개 + 팔로워
+16개 = <b>24개 관절</b>(기준 <i>Q</i>&asymp;6.20), 말은 직접 매핑 11개 + 팔로워 12개 = <b>23개 관절</b>(기준
+<i>Q</i>&asymp;6.04)을 제어한다.</p>
+
+<p>그러나 캡스톤은 결론에서 세 가지를 명시적으로 미해결 과제로 남겼다.</p>
+<ul>
+  <li><b>(i) 정량적 사용자 연구의 부재.</b> 시스템이 실제로 쓰기 쉬운지, 그리고 사용자가 아바타를 자기 몸처럼
+  느끼는지(임베디먼트)를 사람을 대상으로 측정하지 않았다. 구현의 완성도는 보였으나, 실사용 경험에 대한
+  객관적 검증은 빠져 있었다.</li>
+  <li><b>(ii) 순차 재생(Sequential)과 직접 제어의 상충.</b> 보행처럼 시간 순서가 있는 동작은 걷기 키프레임을
+  차례로 재생(sequential playback)해야 자연스럽지만, 이는 손으로 관절을 직접 조종하는 1:1 매핑과 원리가
+  상반된다(모션 재생 ↔ 실시간 직접 제어). 캡스톤은 순수 순차 재생을 런타임 제어에 통합하지 못했고, 이
+  상충을 어떻게 다룰지가 과제로 남았다(본 연구는 §3.4의 세 제어 방식으로 다룬다).</li>
+  <li><b>(iii) ILP 관절 그룹 제약의 한계.</b> 자동 매핑은 한 다리의 연속 관절(체인)은 같은 손가락에 묶지만,
+  기능적으로 구분되는 관절 묶음(예: 다리 대 척추)을 의미 단위로 배정하도록 강제하지는 못한다. 그 결과
+  목적함수상 최적이어도, 사람이 직관적으로 이해하는 배치와는 어긋날 수 있다.</li>
+</ul>
+<p>또한 런타임에서 <b>관절 포화(saturation)</b> 현상이 관찰되었다. 사람의 손가락은 주로 굽히는(굴곡) 방향으로만
+크게 움직이고 펴는(신전) 방향의 여유는 작아 <b>단방향 운동</b>에 가깝다. 그런데 매핑의 기준점
+(기준 동물각 <i>a<sub>ref</sub></i>)이 동물 관절 가동범위(ROM)의 중앙이 아니라 한쪽 끝 근처에 놓이면, 손가락을
+조금만 굽혀도 출력 각도가 ROM의 한쪽 한계에 금세 도달해 <b>그 이상 변하지 않고</b>(포화), 반대 방향의 범위는
+거의 쓰이지 않는다. 결과적으로 동물이 표현할 수 있는 자세의 폭이 절반 수준으로 좁아진다. 이 포화의 원인과
+해결책(기준점을 ROM에 비례해 재정렬)은 §3.5에서 자세히 다룬다.</p>
+
+<h3>1.3 본 논문의 기여</h3>
+<ol>
+  <li><b>매핑 재설계(§3.5, §4.2).</b> 포화의 원인을 기준 포즈가 관절 ROM의 중앙에 놓이지 않은 데서 찾고,
+  기준 포즈를 관절 ROM에 비례해 재정렬하여 응답성(scale)을 유지한 채 포화를 제거한다. 그 효과를 Unity 없이
+  오프라인으로 정량화한다.</li>
+  <li><b>제어 방식의 사용자 평가(§5).</b> 캡스톤이 미해결로 남긴 정량적 사용자 연구를 수행한다. 세 제어 방식을
+  목표 포즈 따라가기 과제로 비교하고, 과제 성능·사용성·작업부하에 더해 본 연구의 핵심 주장인
+  <b>임베디먼트/행위주체감</b>을 표준 설문으로 측정한다.</li>
+</ol>
+
+<h3>1.4 논문 구성</h3>
+<p>§2에서 관련 연구를 정리하고, §3에서 시스템 구조와 방법(손 모델, 목적함수, 제어 방식, 매핑 재설계, 오프라인
+측정법)을 서술한다. §4는 오프라인 평가 결과, §5는 사용자 평가의 설계·과제·설문·결과, §6은 논의, §7은 결론과
+향후 과제를 다룬다.</p>
+
+<hr class="sec">
+
+<!-- ===================== 2 ===================== -->
+<h2 id="s2">2. 관련 연구 <span style="font-size:.7em;color:var(--muted)">✅</span></h2>
+<p>각 소절은 "선행 연구가 무엇을 했는가 → 본 연구가 그것을 어떻게 활용/대응했는가"의 관점으로 정리한다.
+전체 대응표와 서지 정확도 메모는 저장소의 <code>related_work.md</code>에 있다.</p>
+
+<h3>2.1 손 → 비인간형 아바타 매핑</h3>
+<p>HandAvatar<cite>[1]</cite>는 손 DOF와 동물 관절의 최적 일대일 매핑을 ILP로 자동 탐색하며, 8종 아바타에 대한
+선호 관찰연구를 거쳐 body-to-avatar 방식보다 정밀하고 피로가 적음을 보였다. 본 연구는 이 프레임워크를 RGB
+환경에서 재구현하고 확장한다. Hand2Any<cite>[2]</cite>는 사용자 비의존(user-agnostic) 자동 매핑과 소수 예시
+기반 개인화(user-specific)를 함께 제시하면서, 자동으로 생성된 매핑이 실제로 잘 <b>조작되는지는 별도의 검증이
+필요</b>함을 시사한다. 이는 본 연구가 사용자 평가를 수행하는 직접적 당위이며, 본 연구는 개인화 대신
+<b>캘리브레이션 기준 포즈 정렬</b>로 접근한다. Semantics2Hands<cite>[3]</cite>는 형태가 다른 손 아바타 간 동작
+의미를 보존하는 리타게팅을 학습으로 다루며, 본 연구는 학습 대신 ROM·편안함에 기반한 해석적 매핑을 택한다.</p>
+
+<h3>2.2 서로 다른 형태(morphology) 간 모션 리타게팅</h3>
+<p>Gleicher<cite>[4]</cite>의 공간 제약 기반 리타게팅은 같은 위상·다른 비율의 스켈레톤으로 모션을 옮기는
+고전이다. Spore의 실시간 리타게팅<cite>[5]</cite>은 제작 시점에 존재하지 않던 임의의 사용자 생성 스켈레톤에
+동작을 이식하고, 부위 그룹 기반 매핑<cite>[6]</cite>은 몸통·다리·꼬리 단위로 서로 다른 형태 간 대응을
+정의하며, 최신 비동형 리타게팅<cite>[7]</cite>은 접촉 보존 등을 학습·최적화로 다룬다. 본 연구는 위상이
+<b>근본적으로 다른</b> 손↔동물 매핑을 <b>실시간 사용자 제어</b> 목적에서 다룬다는 점에서 오프라인 리타게팅과
+구분된다.</p>
+
+<h3>2.3 손 → 로봇손 리타게팅 및 텔레오퍼레이션</h3>
+<p>이 계열은 본 연구의 매핑 재설계와 밀접하다. 사람 손과 대상의 구조가 다를 때 <b>어떤 기준으로 정렬·스케일할지</b>가
+결과를 좌우한다. 「Analyzing Key Objectives in Human-to-Robot Retargeting」<cite>[9]</cite>은 손→로봇손 리타게팅에서
+정렬 기준의 선택이 손끝 정확도에 크게 영향을 주며, <b>전역 손목 위치로 정렬하는 것이 항상 최선은 아님</b>(엄지
+끝 기준 정렬이 더 나을 수 있음)을 보고한다. 이는 본 시스템에서 손목 제어 배정이 0%로 나타난 관찰(§4.3)과 맥을
+같이한다. 저가·고자유도 손 하드웨어와 비전 기반 텔레오퍼레이션 선례로는 RAPID Hand<cite>[8]</cite>, DexPilot
+<cite>[10]</cite>, Robotic Telekinesis<cite>[11]</cite>가 있어 RGB 기반 손 제어의 실현 가능성을 뒷받침한다.
+Smooth Operator<cite>[12]</cite>는 그래디언트 리타게팅의 지터 문제를 샘플링으로 완화하며(본 연구의 Keyframe 끊김
+문제와 동형), 전역–국소 인터페이스와 clutching<cite>[13]</cite>은 대범위 위치지정과 미세 조작의 분리 및 기준 자세
+재설정을 뒷받침한다.</p>
+
+<h3>2.4 제어 방식 — 예시 기반 블렌딩 대 연속 매핑</h3>
+<p>Verbs and Adverbs<cite>[14]</cite>는 예시 모션을 방사 기저 함수와 다항식으로 보간해 파라미터로 제어하며,
+이는 본 연구 <b>Keyframe(소프트맥스 가중 블렌딩)</b> 모드의 직접적 계보다. Animation Overdubbing<cite>[15]</cite>은
+비인간형 캐릭터를 여러 포즈 리매핑의 혼합으로 애니메이트하고, 블렌딩 기법 비교<cite>[16]</cite>는 barycentric·
+RBF·KNN 등 혼합 방식의 선택 근거를 제공한다.</p>
+
+<h3>2.5 손 추적 입력</h3>
+<p>MediaPipe Hands<cite>[17]</cite>는 단일 프레임에서 손당 21개의 3D 랜드마크를 팜 검출→랜드마크의 2단계로
+실시간 추출한다. 본 연구는 이를 입력단으로 그대로 채택하되, RGB의 깊이 추정 불안정성 때문에 손가락 벌림
+대신 손목 DOF를 포함한 20-DOF 모델로 각도를 산출한다(§3.2).</p>
+
+<h3>2.6 임베디먼트와 평가 방법론</h3>
+<p>비인간형 아바타 임베디먼트의 의의<cite>[18,19]</cite> 위에서, 본 연구는 평가를 네 축으로 구성한다. 모션
+부드러움은 LDLJ·SPARC<cite>[20]</cite>, 사용성은 SUS<cite>[21]</cite>, 작업부하는 NASA-TLX<cite>[22]</cite>,
+임베디먼트/행위주체감은 Gonzalez-Franco &amp; Peck의 표준 아바타 임베디먼트 설문<cite>[22b]</cite>으로 측정한다.
+매핑의 편안함 항은 RULA<cite>[23]</cite>와 손가락 관절 ROM·자연 굴신 비율<cite>[25]</cite>에 기반하며, 착석·손바닥
+지향 자세의 전완 피로는 미드에어 "gorilla arm" 피로 연구<cite>[24]</cite>와 연결하여 해석한다.</p>
+
+<hr class="sec">
+
+<!-- ===================== 3 ===================== -->
+<h2 id="s3">3. 시스템 및 방법 <span style="font-size:.7em;color:var(--muted)">✅</span></h2>
+
+<h3>3.1 전체 아키텍처</h3>
+<p>시스템은 동물당 1회 수행하는 <b>오프라인 단계</b>와 실시간 <b>런타임 단계</b>로 나뉜다.</p>
+<p><b>오프라인 단계.</b> (1) Unity의 AnimPoseExporter로 FBX 애니메이션의 관절 회전 데이터를 자동 추출하여 동물
+포즈 데이터 <i>P</i>를 구축한다. (2) 손 포즈 공간에서 다수의 포즈를 샘플링한 뒤, 편안함 점수 상위 집합
+<i>G</i><sub>sub</sub>를 선별한다. (3) ILP 최적화로 최적 매핑 <i>M</i>과 기준 포즈 쌍 (<i>g</i><sup>*</sup>,
+<i>p</i><sup>*</sup>)을 계산하여 JSON으로 저장한다.</p>
+<p><b>런타임 단계.</b> (1) RGB 웹캠 영상에서 MediaPipe HandLandmarker로 양손 각 21개 랜드마크를 추출하고,
+(2) 기하 계산으로 20-DOF 각도 벡터 <i>h</i>를 구하며, (3) 매핑 엔진이 동물 관절 각도를 계산하고, (4) WebSocket으로
+Unity에 JSON을 전송하면, (5) AnimalController가 rest-pose를 보존하는 delta 합성으로 관절 회전을 적용한다.</p>
+<div class="eq"><span class="no">(식 1)</span>Q<sub>final</sub> = Q<sub>rest</sub> &times; Q<sub>Euler</sub>(&Delta;&theta;)
+<span class="where">각 관절의 초기 회전 Q<sub>rest</sub>를 Awake에서 저장하고, 매 프레임 delta만 합성하여 rest 포즈가 무시되는 문제를 방지.</span></div>
+
+<h3>3.2 20-DOF 손 모델과 기하 추출</h3>
+<p>HandAvatar는 Oculus Quest 2가 제공하는 24-DOF(굴신+내외전) 모델을 사용하지만, 본 시스템은 RGB의 제약을
+반영하여 내외전 4-DOF를 제거한 20-DOF 모델을 설계하였다. RGB 카메라의 z축(깊이) 추정이 불안정하여 손가락의
+좌우 벌림을 신뢰성 있게 측정할 수 없기 때문이다.</p>
+<table>
+  <caption class="cap">표 1. 20-DOF 손 모델 구성</caption>
+  <thead><tr><th>그룹</th><th class="num">DOF</th><th>구성</th><th>ROM</th></tr></thead>
+  <tbody>
+    <tr><td>손목</td><td class="num">3</td><td>굴신, 편위, 회전</td><td>±70°, ±25°, ±90°</td></tr>
+    <tr><td>엄지</td><td class="num">4</td><td>CMC, MCP, IP, 외전</td><td>0–50°, 0–60°, 0–80°, 0–70°</td></tr>
+    <tr><td>검지–약지</td><td class="num">각 3</td><td>MCP, PIP, DIP</td><td>0–90°, 0–100°, 0–70°</td></tr>
+    <tr><td>소지</td><td class="num">4</td><td>CMC, MCP, PIP, DIP</td><td>0–30°, 0–90°, 0–100°, 0–70°</td></tr>
+    <tr><td><b>합계</b></td><td class="num"><b>20</b></td><td colspan="2"></td></tr>
+  </tbody>
+</table>
+<p><b>손가락 굴신각.</b> MediaPipe는 관절 각도가 아닌 3D 랜드마크 좌표를 출력하므로 각도를 기하적으로 산출한다.
+세 좌표계를 비교한 결과(표 2), <b>2D 이미지 좌표</b> 기반이 z축을 배제하여 가장 안정적이었다(검지~소지의 MCP/PIP/DIP는
+부모·해당·자식 관절 세 점이 이루는 각으로 계산). 손목 3-DOF는 검지 MCP·소지 MCP·손목 세 점의 외적으로 구한
+손바닥 법선에서 추출한다. 엄지는 z축 움직임이 커서 예외적으로 palm-local 3D 좌표를 사용한다.</p>
+<table>
+  <caption class="cap">표 2. 손가락 굴신각 추출 방법 비교 (측정 변동 폭)</caption>
+  <thead><tr><th>방법</th><th>변동 폭</th><th>비고</th></tr></thead>
+  <tbody>
+    <tr><td>3D world frame</td><td>±3~6°</td><td>z축 깊이 추정 오차 포함</td></tr>
+    <tr><td>Palm-local 3D 변환</td><td>±3~6°</td><td>좌표 변환으로도 z 노이즈 미감소</td></tr>
+    <tr><td><b>2D 이미지 좌표 (채택)</b></td><td><b>±1~4°</b></td><td>z축 완전 배제, PIP/DIP 기준 2~5배 안정</td></tr>
+  </tbody>
+</table>
+<p><b>신호 안정화.</b> 같은 손가락의 PIP·DIP를 가중 합산(K<sub>PIP</sub>=1.5, K<sub>DIP</sub>=0.8) 후 비율로
+재분배하는 <b>커플링</b>으로 건 연결을 모사하고, 입력단과 출력단에 각각 적용하는 <b>2단계 EMA 스무딩</b>으로
+의도적 움직임의 반응성은 유지하면서 정적 떨림을 줄인다.</p>
+
+<h3>3.3 매핑 목적함수 Q와 ILP 정형화</h3>
+<p>매핑 <i>M</i> 하에서 손 포즈 <i>g</i>와 동물 포즈 <i>p</i>의 품질을 평가하는 목적함수는 편안함 <i>F</i>,
+구조유사성 <i>S</i>, 제어가능성 <i>C</i>의 가중합이다.</p>
+<div class="eq"><span class="no">(식 2)</span>Q(g,p,M) = w<sub>F</sub>&middot;F(g) + w<sub>S</sub>&middot;(&minus;S(g,p,M)) + w<sub>C</sub>&middot;C(M)
+<span class="where">w<sub>F</sub>=5, w<sub>S</sub>=0.8, w<sub>C</sub>=0.01 (논문 가중치). S는 비유사도이므로 부호를 반전.</span></div>
+<div class="eq"><span class="no">(식 3)</span>F(g) = 1 &minus; (0.4&middot;RULA + 0.3&middot;IFA + 0.2&middot;HE + 0.1&middot;FA)
+<span class="where">네 지표를 각각 [0,1]로 정규화 후 가중합. RULA<cite>[23]</cite>는 손목 3-DOF가 중립(0.5)에서 벗어난 정도로 근사,
+IFA는 자연 굴신 비율(MCP:PIP:DIP=31:47:22)<cite>[25]</cite>의 평균절대편차, HE는 과신전(정규화각&gt;0.9) 비율, FA는 인접 손가락 굴신 차이.</span></div>
+<div class="eq"><span class="no">(식 4)</span>S(g,p,M) = &Sigma;<sub>i</sub> | joint<sub>i</sub> &minus; g<sub>M(i)</sub> | &nbsp;&rarr;&nbsp; S<sub>pen</sub>(i,j) = S(i,j) + &beta;&middot;(1 &minus; var_norm<sub>j</sub>)
+<span class="where">포즈 미결정 단계에선 G<sub>sub</sub>×P 평균의 포즈 독립 행렬 S̄ 사용. 손목처럼 분산이 작은 DOF에 분산 패널티(β=5.0)를 주어 다리 관절 과배정을 방지.</span></div>
+<div class="eq"><span class="no">(식 5)</span>C(i,j) = max(0, &nbsp;min(a<sub>max</sub>, h<sub>max</sub>) &minus; max(a<sub>min</sub>, h<sub>min</sub>))
+<span class="where">손 DOF j와 동물 관절 i의 ROM 겹침 길이.</span></div>
+<p><b>ILP 정형화.</b> 결정변수 <i>u<sub>ij</sub></i> ∈ {0,1}는 동물 관절 <i>i</i>를 손 DOF <i>j</i>에 배정할지를
+나타낸다.</p>
+<div class="eq"><span class="no">(식 6)</span>max &Sigma;<sub>i,j</sub> u<sub>ij</sub>&middot;( w<sub>F</sub>F<sub>j</sub> + w<sub>S</sub>(&minus;S<sub>pen</sub>(i,j)) + w<sub>C</sub>C(i,j) )
+<span class="where">제약 — (C1) 각 동물 관절은 정확히 하나의 DOF에: Σ<sub>j</sub>u<sub>ij</sub>=1. (C2) 각 DOF는 최대 하나의 관절에: Σ<sub>i</sub>u<sub>ij</sub>≤1. (C3) 같은 체인의 연속 관절은 같은 손가락의 순서 DOF에 배정.</span></div>
+<p><b>기준 포즈와 scale.</b> 매핑 <i>M</i> 확정 후 <i>G</i><sub>sub</sub>×<i>P</i>를 순회해 <i>Q</i>를 최대화하는
+(<i>g</i><sup>*</sup>, <i>p</i><sup>*</sup>)을 정하고, 기준 손각 <i>h<sub>ref</sub></i>, 기준 동물각
+<i>a<sub>ref</sub></i>, 그리고 scale을 계산한다.</p>
+<div class="eq"><span class="no">(식 7)</span>scale<sub>i</sub> = ROM<sub>animal,i</sub> / ROM<sub>hand,M(i)</sub></div>
+
+<h3>3.4 세 가지 런타임 제어 방식</h3>
+<p>세 방식은 임의로 고른 것이 아니라, <b>"손으로 직접 조종" ↔ "사전 제작 모션 재생"</b>이라는 하나의
+스펙트럼 위의 서로 다른 지점이다. 이 스펙트럼의 양 끝은 상충한다. 한쪽 끝의 <b>직접 매핑</b>은 손 움직임을
+관절에 그대로 반영하여 행위주체감·임베디먼트가 높지만, 입력 노이즈에 따른 떨림에 취약하고 보행처럼 시간
+순서가 있는 동작은 재현하기 어렵다. 다른 쪽 끝의 <b>예시/시퀀스 재생</b>은 동작 품질과 시간적 연속성이
+높지만, 사용자가 직접 조종한다는 감각은 약하다. 아래 세 방식은 이 trade-off 상의 (a) 직접 제어 극단,
+(b) 포즈 재생 쪽, (c) 둘의 동적 절충에 해당하며, 어느 지점이 과제·사용성·임베디먼트에서 유리한지가 바로
+§5 사용자 평가의 질문이다.</p>
+<h4>(a) Direct — 연속 선형 매핑</h4>
+<div class="eq"><span class="no">(식 8)</span>&delta;h = h<sub>cur,j</sub> &minus; h<sub>ref,j</sub> &nbsp;;&nbsp; &theta;<sub>out,i</sub> = a<sub>ref,i</sub> + &delta;h&middot;scale<sub>i</sub>
+<span class="where">손의 미세 움직임이 직접 반영되어 임베디먼트가 가장 높으나, 입력 노이즈가 전파되어 떨림(wobble)이 생긴다.</span></div>
+<h4>(b) Keyframe — 소프트맥스 블렌딩</h4>
+<div class="eq"><span class="no">(식 9)</span>d<sub>k</sub> = ‖ h<sub>cur</sub> &minus; trigger<sub>k</sub> ‖<sub>2</sub> &nbsp;;&nbsp; w<sub>k</sub> = softmax(&minus;d<sub>k</sub>) &nbsp;;&nbsp; &theta;<sub>kf</sub> = &Sigma;<sub>k</sub> w<sub>k</sub>&middot;P<sub>k</sub>
+<span class="where">현재 손 포즈와 각 키프레임 트리거의 거리로 가중치를 구해 저장 포즈를 혼합. 떨림이 키프레임 공간으로 흡수되어 안정적.</span></div>
+<h4>(c) Blend — 동적 alpha 블렌딩</h4>
+<div class="eq"><span class="no">(식 10)</span>&theta;<sub>blend</sub> = (1&minus;&alpha;)&middot;&theta;<sub>direct</sub> + &alpha;&middot;&theta;<sub>anim</sub>
+<span class="where">상태머신으로 연속(Walk/Idle)과 동작(Attack/Death)을 구분. DOF 변화량이 임계값을 3프레임 연속 초과하면 동작에 진입.</span></div>
+<div class="eq"><span class="no">(식 11)</span>Q<sub>joint</sub> = Slerp(Q<sub>anim</sub>, Q<sub>hand</sub>, w<sub>walk</sub>)
+<span class="where">이동 중에는 Walk 클립을 관절별 비율 w<sub>walk</sub>로 손 입력과 블렌딩(다리는 애니메이션, 몸통은 손 우선 등 세밀 조정).</span></div>
+
+<h3>3.5 매핑 재설계 — 기준 포즈 ROM 비례 재정렬 <span style="color:var(--accent)">★ 핵심 기여</span></h3>
+<h4>진단</h4>
+<p>런타임 변환(식 8)에서 기준 동물각 <i>a<sub>ref</sub></i>는 캡스톤에서 특성 포즈 <i>p</i><sup>*</sup>의 값으로
+설정된다. 그런데 사람의 손가락은 대개 <b>한 방향(굴곡)으로만</b> 움직이므로, <i>a<sub>ref</sub></i>가 관절
+ROM의 중앙이 아니라 한쪽 끝에 치우쳐 있으면, 손을 조금만 움직여도 출력 각도가 ROM의 한쪽 한계에 빠르게
+도달해 <b>포화</b>된다. 이는 구조가 다른 둘 사이의 매핑에서 <b>정렬 기준을 잘못 잡으면 가동범위를 제대로
+활용하지 못한다</b>는, 리타게팅 일반의 문제와 같은 구조다(정렬 기준 선택이 결과를 좌우함은 <cite>[9]</cite>).
+본 연구는 이 진단을 아래 방법으로 교정하고 그 효과를 오프라인 측정(§4.2)으로 직접 입증한다.</p>
+<h4>방법</h4>
+<p>핵심 아이디어는 <b>응답성(scale)은 그대로 두고 기준점만 재정렬</b>하는 것이다. 먼저 기준 손각을 손 ROM
+안에서 정규화하고, 같은 비율을 관절 ROM에 투영하여 새 기준각을 정한다.</p>
+<div class="eq"><span class="no">(식 12)</span>h<sub>norm</sub> = (h<sub>ref</sub> &minus; h<sub>min</sub>) / (h<sub>max</sub> &minus; h<sub>min</sub>)</div>
+<div class="eq"><span class="no">(식 13)</span>a<sub>ref</sub>&prime; = a<sub>min</sub> + h<sub>norm</sub>&middot;(a<sub>max</sub> &minus; a<sub>min</sub>)
+<span class="where">중립 손 자세가 관절 ROM의 대응 위치에 놓여, 굴곡·신전 양방향으로 여유가 생긴다. scale은 불변이므로 입력 대비 출력 응답은 보존.</span></div>
+<p>체인 팔로워 관절도 같은 <i>h<sub>norm</sub></i>으로 함께 재정렬하며, 좌우 대칭(bilateral) 구조 여부에 따라
+분기 처리한다. 구현은 <code>mapping_engine.recenter_references()</code>, 적용 플래그는 <code>main.py --recenter</code>이다.</p>
+
+<h3>3.6 오프라인 측정 방법</h3>
+<p>Unity 없이 합성 손 입력(mock)으로 제어 방식을 정량 비교한다(<code>eval_control_methods.py</code>). 지표는
+관절 각도의 <b>포화율</b>(ROM 끝 ±ε 체류 비율), <b>커버리지</b>(사용된 ROM 폭), 모션 부드러움 <b>jerk RMS·
+LDLJ</b><cite>[20]</cite>, 입력–출력 <b>응답 상관</b>과 이득이다. 매핑 재설계 전후 비교는 동일 엔진 위에서
+<code>eval_recenter.py</code>가 측정한다.</p>
+
+<hr class="sec">
+
+<!-- ===================== 4 ===================== -->
+<h2 id="s4">4. 오프라인 평가 결과</h2>
+
+<h3>4.1 제어 방식 비교 <span style="font-size:.7em;color:var(--muted)">✅ (캡스톤·중간보고서 결과 재사용)</span></h3>
+<p>Direct는 즉각적 응답성, Keyframe은 시각적 안정감, Blend는 둘의 절충을 보인다. 부드러움 지표에서 Direct는
+jerk가 크고(떨림) Keyframe은 작으며, 이는 중간보고서가 진단한 "Keyframe 끊김 대 Direct 떨림"의 trade-off와
+일치한다.</p>
+<div class="fig"><b>그림.</b> <code>figs/method_comparison_spider.png</code>, <code>figs/method_comparison_horse.png</code> (제어 방식별 궤적·부드러움).</div>
+
+<h3>4.2 매핑 재설계 전후 비교 <span style="font-size:.7em;color:var(--muted)">✅</span></h3>
+<p>재설계 적용 결과, 관절 포화율이 큰 폭으로 감소하였고 입력–출력 응답 이득은 유지되어, <b>포화 제거가
+응답성 저하 없이</b> 달성되었다.</p>
+<table>
+  <caption class="cap">표 3. 매핑 재설계 전후 포화율 (오프라인 측정)</caption>
+  <thead><tr><th>동물</th><th class="num">재설계 전</th><th class="num">재설계 후</th><th>응답성</th></tr></thead>
+  <tbody>
+    <tr><td>거미 (spider)</td><td class="num">13.4%</td><td class="num">1.7%</td><td>이득 유지</td></tr>
+    <tr><td>말 (horse)</td><td class="num">16.7%</td><td class="num">0.9%</td><td>이득 유지</td></tr>
+  </tbody>
+</table>
+<div class="fig"><b>데이터·그림.</b> <code>metrics_recenter.csv</code>, <code>figs/recenter_before_after.png</code>.</div>
+
+<h3>4.3 손 재현성과 손목 부하 <span style="font-size:.7em;color:var(--muted)">✅</span></h3>
+<p>본 시스템의 매핑에서 <b>손목 DOF의 제어 배정 비율은 0%</b>로, 모든 동물 관절이 손가락·엄지 DOF에
+배정되었다. 이는 손→로봇손 리타게팅에서 전역 손목 정렬이 항상 최선은 아니라는 분석<cite>[9]</cite>과 맥을
+같이하며, 착석·손바닥 지향 자세에서 전완 피로<cite>[24]</cite>를 줄이는 방향으로 해석된다. 한편 말 보행의 일부 다절
+움직임은 연속 매핑만으로 완전히 재현되지 않아, 제어 방식 선택(Keyframe/Blend)과 Sequential의 필요성을
+시사한다(§6.3).</p>
+
+<hr class="sec">
+
+<!-- ===================== 5 ===================== -->
+<h2 id="s5">5. 사용자 평가</h2>
+
+<h3>5.1 설계 <span style="font-size:.7em;color:var(--muted)">✅</span></h3>
+<p>피험자 내(within-subjects) 설계로 세 제어 방식(Direct·Keyframe·Blend, 모두 재설계 적용)을 비교한다.
+참가자는 5~6명이며, 순서 효과를 통제하기 위해 라틴 스퀘어로 제시 순서를 <b>카운터밸런싱</b>한다. 각 참가자는
+세 방식을 순서대로 수행하며, 방식마다 동일한 목표 포즈 집합으로 과제를 마친 뒤 설문에 응답한다. 프로토콜
+전문은 저장소의 <code>study/실험_프로토콜.md</code>에 있다.</p>
+<table>
+  <caption class="cap">표 4. 라틴 스퀘어 제시 순서 (6인 기준)</caption>
+  <thead><tr><th>참가자</th><th>1차</th><th>2차</th><th>3차</th></tr></thead>
+  <tbody>
+    <tr><td>P1 / P4</td><td>Direct</td><td>Keyframe</td><td>Blend</td></tr>
+    <tr><td>P2 / P5</td><td>Keyframe</td><td>Blend</td><td>Direct</td></tr>
+    <tr><td>P3 / P6</td><td>Blend</td><td>Direct</td><td>Keyframe</td></tr>
+  </tbody>
+</table>
+
+<h3>5.2 과제와 측정 지표 <span style="font-size:.7em;color:var(--muted)">✅</span></h3>
+<p>과제는 <b>목표 포즈 따라가기</b>다. 시스템이 아바타에 목표 자세를 약 3초간 미리 보여준 뒤, 참가자가 손으로
+그 자세를 재현하면 목표와의 오차가 임계값 이하로 떨어질 때 해당 시도가 완료된다(<code>task_logger.py</code>가
+자동 로깅). 목표 자세는 트리거 애니메이션(Death/Attack 등)을 제외하고 포즈 공간에서 고르게 표집한다.</p>
+<ul>
+  <li><b>완료시간</b>(completion_time): 시도 시작부터 도달까지의 시간.</li>
+  <li><b>목표오차</b>(min_err / final_err): ROM 정규화 평균 관절각 차이.</li>
+  <li><b>경로효율</b>(path_ratio): 오차 감소량 / 총 이동 경로 (1에 가까울수록 곧장 접근).</li>
+  <li>도달 성공률(reached), 프레임 수, 타임아웃 여부.</li>
+</ul>
+
+<h3>5.3 설문 <span style="font-size:.7em;color:var(--muted)">✅</span></h3>
+<ul>
+  <li><b>SUS</b><cite>[21]</cite>: 표준 사용성 10문항, 0~100 환산(높을수록 좋음).</li>
+  <li><b>NASA-TLX</b><cite>[22]</cite>: 정신·신체·시간 부담, 수행, 노력, 좌절의 6항목(높을수록 부하 큼).</li>
+  <li><b>임베디먼트/행위주체감</b><cite>[22b]</cite>: Gonzalez-Franco &amp; Peck(2018)의 Agency &amp; motor
+  control / Ownership 문항을 동물 아바타로 각색한 4문항(7점 리커트, 1문항 역채점). 점수가 높을수록 "아바타를
+  내 몸처럼 느끼고, 내 움직임이 아바타를 움직였다"는 체감이 강하다. 이 지표는 본 연구의 핵심 주장(손으로
+  비인간형 아바타를 체화)을 직접 겨냥한다.</li>
+</ul>
+<p>설문 입력 파일은 <code>study/questionnaire.csv</code>이며 형식은 <code>participant,method,sus,tlx,embodiment</code>이다.</p>
+
+<h3>5.4 결과 <span style="font-size:.7em;color:var(--todo)">⬜ 실험 후 작성</span></h3>
+<div class="todo"><b>⬜ 데이터 수집 후 채움.</b> <code>analyze_study.py</code>가 과제 CSV와 설문 CSV를 읽어 방식별
+평균±표준편차를 산출하고, 소표본(N=5~6)에 맞춰 Friedman 검정으로 방식 간 차이의 유의성을 보조 제시한다.
+그림은 <code>figs/study_results.png</code>.
+<br>· 표: 방식 × 지표(완료시간·목표오차·경로효율·SUS·TLX·임베디먼트) 평균±SD.
+<br>· 유의성: Friedman 검정 결과.
+<br>· 서술: 어느 방식이 성능/사용성/임베디먼트에서 우세한가, 그 해석.</div>
+
+<hr class="sec">
+
+<!-- ===================== 6 ===================== -->
+<h2 id="s6">6. 논의</h2>
+
+<h3>6.1 오프라인 지표와 사용자 체감의 연결 <span style="font-size:.7em;color:var(--muted)">✅ 틀</span></h3>
+<p>재설계가 포화를 제거하고(§4.2) 응답성을 보존했다면, 이는 특히 Direct 계열에서 조작성과 임베디먼트의
+향상으로 이어질 것으로 기대된다. §5.4의 결과로 이 연결이 실제로 성립하는지 검토한다. <span style="color:var(--todo)">⬜ 결과 확정 후 보강.</span></p>
+
+<h3>6.2 제어 방식의 trade-off <span style="font-size:.7em;color:var(--muted)">✅</span></h3>
+<p>Direct는 응답성·임베디먼트가 높지만 떨림에 취약하고, Keyframe은 안정적이나 연속적 미세 제어가 약하며,
+Blend는 그 절충이다. 과제의 성격(정밀한 포즈 재현 대 안정적 동작 수행)에 따라 어느 방식이 유리한지가 달라질
+수 있으며, 이는 사용자 평가에서 지표별로 상이한 우열로 나타날 것으로 예상된다. 세 방식은 모두
+"직접 제어 ↔ 재생" 스펙트럼(§3.4) 위에 있으며, 순수 순차 재생(Sequential)은 재생 극단으로서 본 연구에서는
+런타임 통합 대신 향후 과제로 남긴다(§6.3, §7). 즉 직접 매핑과 모션 재생의 상충은 본 연구에서 "둘 중 하나의
+승리"가 아니라 <b>어떤 과제에 스펙트럼의 어느 지점이 맞는가</b>의 문제로 다루어진다.</p>
+
+<h3>6.3 한계: 목적함수 Q에 부드러움·동적 재현성 항이 없음 <span style="font-size:.7em;color:var(--muted)">✅</span></h3>
+<p>현재 <i>Q</i>(식 2)는 편안함·구조유사성·제어가능성만 고려하며, <b>모션 부드러움</b>(지터)<cite>[12,20]</cite>이나
+보행처럼 <b>시간적 연속성</b>이 중요한 동작을 직접 최적화하지 않는다. 그 결과 Direct의 떨림과 일부 동적
+동작의 재현 한계가 남으며, Sequential(궤적 재생)은 런타임에서 이를 우회하는 보완책에 머문다. 향후 <i>Q</i>에
+부드러움 항을 추가하여 매핑 단계에서부터 안정성을 고려하는 것을 제안한다.</p>
+
+<h3>6.4 임베디먼트 관점 <span style="font-size:.7em;color:var(--muted)">✅</span></h3>
+<p>본 연구는 성능·사용성만이 아니라 임베디먼트를 측정함으로써, "제어가 정확한가"를 넘어 "내 몸처럼
+느껴지는가"를 평가한다. 동기(synchronous) 제어가 소유감을 유발한다는 선행<cite>[19]</cite>에 비추어, 응답
+지연이 작고 손 움직임이 직접 반영되는 방식이 임베디먼트에서 유리할 가능성을 §5.4에서 확인한다.</p>
+
+<h3>6.5 기타 한계 <span style="font-size:.7em;color:var(--muted)">✅</span></h3>
+<p>소표본(N=5~6)으로 인한 통계적 검정력 제약, 동물 2종(거미·말)과 단일 과제(목표 포즈 따라가기)에서 오는
+일반화의 한계, 그리고 Gaze 방향 제어의 조명·카메라 거리 민감성이 있다.</p>
+
+<hr class="sec">
+
+<!-- ===================== 7 ===================== -->
+<h2 id="s7">7. 결론 및 향후 과제 <span style="font-size:.7em;color:var(--muted)">✅</span></h2>
+<p>본 논문은 RGB 웹캠 기반 비인간형 동물 아바타 제어 시스템을 선행 캡스톤 위에서 두 방향으로 확장하였다.
+(i) 런타임 매핑의 포화를 기준 포즈 ROM 비례 재정렬로 해소하여, 응답성 손실 없이 포화율을 큰 폭으로
+낮추었다(거미 13.4→1.7%, 말 16.7→0.9%). (ii) 세 제어 방식을 성능·사용성·작업부하·임베디먼트의 네 축으로
+비교하는 사용자 평가를 설계·수행하였다<span style="color:var(--todo)">(⬜ 결과)</span>. 향후 과제로는 신규 동물로의
+매핑 확장, Sequential의 런타임 통합, ILP 관절 그룹 제약의 확장, 그리고 목적함수 <i>Q</i>에의 부드러움 항
+도입을 제안한다.</p>
+
+<hr class="sec">
+
+<!-- ===================== refs ===================== -->
+<h2 id="s-ref">참고문헌 <span style="font-size:.6em;color:var(--mark)">[확인] 제출 전 저자·연도·DOI 1회 재검증</span></h2>
+<div class="refs">
+<ol>
+  <li>Y. Jiang, Z. Li, M. He, D. Lindlbauer, Y. Yan. <b>HandAvatar: Embodying Non-Humanoid Virtual Avatars through Hands.</b> CHI 2023. doi:10.1145/3544548.3581027</li>
+  <li>Shinohara et al. <b>Hand2Any: Hand-to-Any Motion Mapping with Few-Shot User Adaptation.</b> ECCV Workshops 2024. doi:10.1007/978-3-031-92387-6_28</li>
+  <li>Z. Ye, J. Jia, J. Xing. <b>Semantics2Hands: Transferring Hand Motion Semantics between Avatars.</b> ACM Multimedia 2023. arXiv:2308.05920</li>
+  <li>M. Gleicher. <b>Retargetting Motion to New Characters.</b> SIGGRAPH 1998.</li>
+  <li>C. Hecker et al. <b>Real-time Motion Retargeting to Highly Varied User-Created Morphologies.</b> ACM TOG (SIGGRAPH) 2008.</li>
+  <li>M. Abdul-Massih, I. Yoo, B. Beneš. <b>Motion Style Retargeting to Characters with Different Morphologies.</b> Computer Graphics Forum 2016.</li>
+  <li><b>ReConForM: Real-time Contact-aware Motion Retargeting.</b> 2025. (비동형·접촉 보존 리타게팅 최신 동향) <span style="color:var(--mark)">[서지 재확인]</span></li>
+  <li>Z. Wan et al. <b>RAPID Hand: A Robust, Affordable, Perception-Integrated, Dexterous Manipulation Platform for Generalist Robot Autonomy.</b> NeurIPS 2025. arXiv:2506.07490. (저가·20-DoF 손 하드웨어·텔레오퍼레이션 플랫폼)</li>
+  <li>C. Xin, M. Yu, Y. Jiang, Z. Zhang, X. Li. <b>Analyzing Key Objectives in Human-to-Robot Retargeting for Dexterous Manipulation.</b> 2025. arXiv:2506.09384. (정렬 기준 선택이 손끝 정확도를 좌우; 손목 정렬이 항상 최선은 아님)</li>
+  <li>A. Handa et al. <b>DexPilot: Vision-Based Teleoperation of Dexterous Robotic Hand-Arm System.</b> ICRA 2020. arXiv:1910.03135</li>
+  <li>A. Sivakumar et al. <b>Robotic Telekinesis: Learning a Robotic Hand Imitator by Watching Humans on YouTube.</b> RSS 2022. arXiv:2202.10448</li>
+  <li><b>Smooth Operator: A Real-Time Sampling-Based Algorithm for Kinematic Hand Retargeting.</b> arXiv:2607.07491</li>
+  <li>Zhou et al. <b>Global-Local Interface with Selective Direct and Singularity-Avoiding Motion Mapping for Intuitive Teleoperation.</b> arXiv:2502.09960</li>
+  <li>C. Rose, M. Cohen, B. Bodenheimer. <b>Verbs and Adverbs: Multidimensional Motion Interpolation.</b> IEEE CG&amp;A 1998.</li>
+  <li>T. Yamaguchi, Y. Hatada, T. Narumi. <b>Animation Overdubbing: Animating Non-humanoid Characters by Mixing Multiple Pose Remappings.</b> SIGGRAPH Asia 2024 Emerging Technologies. doi:10.1145/3681755.3688944</li>
+  <li>Y. Feng et al. <b>An Analysis of Motion Blending Techniques.</b> (SmartBody, USC ICT).</li>
+  <li>F. Zhang et al. <b>MediaPipe Hands: On-device Real-time Hand Tracking.</b> 2020. arXiv:2006.10214</li>
+  <li>A. Krekhov, S. Cmentowski, K. Emmerich, J. Krüger. <b>Beyond Human: Animals as an Escape from Stereotype Avatars in Virtual Reality Games.</b> CHI PLAY 2019. doi:10.1145/3311350.3347172</li>
+  <li>W. Steptoe, A. Steed, M. Slater. <b>Human Tails: Ownership and Control of Extended Humanoid Avatars.</b> J. Computer-Mediated Communication, 2013.</li>
+  <li>S. Balasubramanian et al. <b>On the Analysis of Movement Smoothness.</b> JNER 2015; (SPARC) 2012.</li>
+  <li>J. Brooke. <b>SUS: A Quick and Dirty Usability Scale.</b> 1996.</li>
+  <li>S. Hart, L. Staveland. <b>Development of NASA-TLX.</b> 1988.</li>
+  <li>[22b] M. Gonzalez-Franco, T. Peck. <b>Avatar Embodiment: Towards a Standardized Questionnaire.</b> Frontiers in Robotics and AI, 2018. doi:10.3389/frobt.2018.00074</li>
+  <li>L. McAtamney, E. N. Corlett. <b>RULA: a survey method for the investigation of work-related upper limb disorders.</b> Applied Ergonomics 24(2):91–99, 1993.</li>
+  <li>J. D. Hincapié-Ramos et al. <b>Consumed Endurance.</b> CHI 2014; S. Jang et al. <b>Modeling Cumulative Arm Fatigue in Mid-Air Interaction.</b> CHI 2017.</li>
+  <li>M. C. Hume et al. <b>Functional Range of Motion of the Joints of the Hand.</b> J. Hand Surgery 15(2):240–243, 1990.</li>
+</ol>
+</div>
+
+</div>
+</body>
+</html>

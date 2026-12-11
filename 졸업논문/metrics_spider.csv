@@ -1,0 +1,10 @@
+﻿animal,method,mode,jerk_rms,ldlj,sat_rate,coverage,resp_corr,gain
+spider,direct,walk,970.479,-13.384,0.1503,0.1352,0.9739,0.5154
+spider,direct,wave,2105.105,-14.580,0.1174,0.5667,0.2820,0.6256
+spider,keyframe,walk,16841.098,-16.271,0.0000,0.2283,0.1224,1.2460
+spider,keyframe,wave,17948.014,-14.832,0.0037,0.4858,0.0110,1.1079
+spider,sequential,walk,1469.698,-13.124,0.0000,0.2131,0.3003,0.6373
+spider,sequential,wave,1240.667,-13.007,0.0000,0.2126,0.1734,0.5417
+spider,direct,AVG,1537.792,-13.982,0.1339,0.3509,0.6279,0.5705
+spider,keyframe,AVG,17394.556,-15.551,0.0019,0.3571,0.0667,1.1769
+spider,sequential,AVG,1355.182,-13.065,0.0000,0.2128,0.2368,0.5895

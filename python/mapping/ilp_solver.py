@@ -25,7 +25,7 @@ import warnings
 
 import numpy as np
 
-from .constants import HAND_DOFS, N_HAND, W_F, W_S, W_C
+from .constants import HAND_DOFS, N_HAND, W_F, W_S, W_C, W_V, KAPPA
 
 
 # ──────────────────────────────────────────────────────────────
@@ -107,7 +107,7 @@ def solve_ilp(
     # S_bar 는 dissimilarity → −S_bar 로 변환하여 유사성으로 전환
     Q_mat = W_S * (-S_bar) + W_C * C                     # (n_a, n_h)
     for j in range(n_h):
-        Q_mat[:, j] += W_F * F_bar[j]
+        Q_mat[:, j] += W_F * F_bar[j] + W_V * KAPPA[j]   # +조작가능성 κ (§4.4 보정)
 
     prob = pulp.LpProblem("HandAnimalMapping", pulp.LpMaximize)
     x = [
