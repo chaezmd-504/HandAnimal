@@ -89,51 +89,58 @@
     "spine_003": {
       "hand_dof_idx": 16,
       "hand_dof_name": "pinky_cmc",
-      "scale_factor": 1.1667,
+      "scale_factor": 0.33,
       "Q_score": 3.8676,
-      "hand": "right"
+      "hand": "right",
+      "_scale_note": "normal_gait_range/feasible_hand_range (데이터기반)"
     },
     "spine_007": {
       "hand_dof_idx": 12,
       "hand_dof_name": "middle_dip",
-      "scale_factor": 0.3889,
+      "scale_factor": 0.04,
       "Q_score": 3.5565,
-      "hand": "right"
+      "hand": "right",
+      "_scale_note": "normal_gait_range/feasible_hand_range (데이터기반)"
     },
     "spine_002": {
       "hand_dof_idx": 17,
       "hand_dof_name": "pinky_mcp",
-      "scale_factor": 0.3,
+      "scale_factor": 0.25,
       "Q_score": 3.406,
-      "hand": "right"
+      "hand": "right",
+      "_scale_note": "normal_gait_range/feasible_hand_range (데이터기반)"
     },
     "spine_008": {
       "hand_dof_idx": 7,
       "hand_dof_name": "index_mcp",
-      "scale_factor": 0.3889,
+      "scale_factor": 0.03,
       "Q_score": 3.4515,
-      "hand": "right"
+      "hand": "right",
+      "_scale_note": "normal_gait_range/feasible_hand_range (데이터기반)"
     },
     "spine_001": {
       "hand_dof_idx": 18,
       "hand_dof_name": "pinky_pip",
-      "scale_factor": 0.345,
+      "scale_factor": 0.35,
       "Q_score": 2.9337,
-      "hand": "right"
+      "hand": "right",
+      "_scale_note": "normal_gait_range/feasible_hand_range (데이터기반)"
     },
     "spine": {
       "hand_dof_idx": 19,
       "hand_dof_name": "pinky_dip",
-      "scale_factor": 0.4375,
+      "scale_factor": 0.41,
       "Q_score": 3.708,
-      "hand": "right"
+      "hand": "right",
+      "_scale_note": "normal_gait_range/feasible_hand_range (데이터기반)"
     },
     "scull": {
       "hand_dof_idx": 9,
       "hand_dof_name": "index_dip",
-      "scale_factor": 0.3889,
+      "scale_factor": 0.25,
       "Q_score": 3.735,
-      "hand": "right"
+      "hand": "right",
+      "_scale_note": "normal_gait_range/feasible_hand_range (데이터기반)"
     }
   },
   "reference_pose_H": {
