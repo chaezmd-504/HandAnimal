@@ -63,7 +63,10 @@ export function pickTargets(E, nTrials = 3, method = "direct") {
     const pose = fwd(h);
     const t = {};
     for (const j of E.MAPPED) t[j] = round2(+(pose[j] ?? 0));
-    out.push({ name: prof.name, pose: t });
+    const entry = { name: prof.name, pose: t };
+    // Keyframe 목표는 실제 애니 프레임을 고르므로, 그 클립 위상도 기록 → 아바타를 FBX 클립으로 렌더(변형 0)
+    if (method === "keyframe" && E.keyframeState) { const ks = E.keyframeState(); entry.clip = { anim: ks.anim, frac: ks.frac }; }
+    out.push(entry);
   }
   return out;
 }

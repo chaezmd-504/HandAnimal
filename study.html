@@ -254,8 +254,13 @@ async function loop(){
       $("errFill").style.width=Math.min(100,el/BLEND_SECS*100)+"%";
       if(el>=BLEND_SECS){state.running=false;state.trials.push({method:"blend",target:"-",time_s:BLEND_SECS,matched:1,reached:"",min_err:"",path_ratio:""});endMethodTask();return;}
     }else{
-      const tgt=state.targets[state.ti].pose;
-      showTarget(true); avCur.setJoints(joints); avTarget.setJoints(tgt);
+      const tEntry=state.targets[state.ti];const tgt=tEntry.pose;
+      showTarget(true);
+      // Keyframe: dominant 포즈를 실제 FBX 클립으로 렌더(변형 0, 캡처 그대로). 점수는 관절값으로 계산(동일).
+      if(state.method==="keyframe"&&avCur.hasWalkClip){
+        const ks=E.keyframeState();avCur.setAnimPhase(ks.anim,ks.frac);
+        if(tEntry.clip)avTarget.setAnimPhase(tEntry.clip.anim,tEntry.clip.frac);else avTarget.setJoints(tgt);
+      }else{avCur.setJoints(joints);avTarget.setJoints(tgt);}
       if(E.BILATERAL&&(state.handCount||0)<2)$("taskMsg").textContent="⚠ 양손이 모두 화면에 보이게 하세요";
       else if(!state.belowSince)$("taskMsg").textContent="목표 자세에 맞추세요";
       const err=poseError(joints,tgt);const match=1-clip(err/0.5,0,1);

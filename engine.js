@@ -104,13 +104,20 @@ export function createEngine(data,{temperature=8.0}={}){
   });
   function l2full(a,b){let s=0;for(let i=0;i<a.length;i++){const d=a[i]-b[i];s+=d*d;}return Math.sqrt(s);}
   function poseScalar(pose,jid){const raw=pose[jid];if(raw&&typeof raw==="object")return [raw.x||0,raw.y||0,raw.z||0].reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0);return +(raw??0);}
+  // 애니별 최대 프레임 인덱스 — dominant 포즈를 FBX 클립 위상(0~1)으로 변환해 '실제 애니 프레임' 그대로 렌더
+  const ANIM_MAXF={};for(const p of POSES){const f=p._frame||0;if(f>(ANIM_MAXF[p._anim]||0))ANIM_MAXF[p._anim]=f;}
+  let kfStateObj={anim:(POSES[0]?._anim)||"Walk",frac:0};
   function transformKeyframe(hands){
     const hl=dofVec(hands.left||{}),hr=dofVec(hands.right||{});
     const dist=TRIGGERS.map(t=>BILATERAL?(l2full(hl,t.left)+l2full(hr,t.right)):l2full(hr,t.right));
     const w=softmax(dist.map(d=>-d*temperature));
+    let bi=0;for(let i=1;i<w.length;i++)if(w[i]>w[bi])bi=i;   // dominant 포즈(argmax)
+    const bp=POSES[bi];const mf=ANIM_MAXF[bp._anim]||1;
+    kfStateObj={anim:bp._anim,frac:mf?((bp._frame||0)/mf):0};
     const res={};for(const j of MAPPED){let v=0;for(let i=0;i<POSES.length;i++)v+=w[i]*poseScalar(POSES[i],j);res[j]=round2(v);}
     return res;
   }
+  function keyframeState(){return kfStateObj;}   // 마지막 transformKeyframe의 dominant 애니/위상
 
   // Blend — 다중 애니메이션 상태머신 (Unity 본체 설계):
   //  · 평소: Walk 연속 재생, 손 움직임 "양"이 보행 커서 속도 (= 기존 transform_sequential)
@@ -139,10 +146,10 @@ export function createEngine(data,{temperature=8.0}={}){
     const n=Math.hypot(...w);return n<1e-8?null:w.map(v=>v/n);
   }
   const ACTION_SIG=animSignature(ACTION);
-  let seqCursor=0,seqPrev=null,seqEma=0;
+  let seqCursor=0,seqPrev=null,seqEma=0,charEma=0;
   let actionPhase=-1,cooldown=0;              // actionPhase<0 = Walk 모드
   let blendStateObj={anim:"Walk",frac:0};
-  function resetBlend(){seqCursor=0;seqPrev=null;seqEma=0;actionPhase=-1;cooldown=0;blendStateObj={anim:"Walk",frac:0};}
+  function resetBlend(){seqCursor=0;seqPrev=null;seqEma=0;charEma=0;actionPhase=-1;cooldown=0;blendStateObj={anim:"Walk",frac:0};}
   // 프레임 리스트를 실수 커서에서 보간 (Euler 최단경로)
   function interpFrames(list,cursor){
     const n=list.length;if(!n)return{};
@@ -151,7 +158,7 @@ export function createEngine(data,{temperature=8.0}={}){
     const res={};for(const j of MAPPED){res[j]=round2(sp(poseScalar(list[lo],j),poseScalar(list[hi],j)));}
     return res;
   }
-  function transformBlend(hands,{gain=0.02,speedEma=0.25,spike=30,simThresh=0.55,actionRate=0.5,cooldownFrames=20}={}){
+  function transformBlend(hands,{gain=0.02,speedEma=0.25,spike=40,simThresh=0.6,relFactor=2.5,charEmaA=0.15,actionRate=0.5,cooldownFrames=20}={}){
     if(!WALK.length)return{};
     const vec=dofVec(hands.left||{}).concat(dofVec(hands.right||{}));
     let speed=0,speedM=0,charSpeed=0;   // speed=전체(walk 커서용), speedM/charSpeed=다리 구동 DOF 공간(트리거용)
@@ -163,10 +170,14 @@ export function createEngine(data,{temperature=8.0}={}){
     }
     seqPrev=vec;seqEma=speedEma*speed+(1-speedEma)*seqEma;
     const cos=speedM>1e-6?charSpeed/speedM:0;   // 움직임이 특징 방향과 얼마나 정렬됐나(0~1)
+    const prevCharEma=charEma;charEma=charEmaA*charSpeed+(1-charEmaA)*charEma;  // 평소 특징속도(걷기 기준선)
     if(cooldown>0)cooldown--;
-    // 특징 DOF 트리거: ①특징 방향 속도(charSpeed)가 임계 초과 & ②움직임이 그 방향에 집중(cos>simThresh)일 때만.
-    // → "아무거나 크게"가 아니라 '그 동작이 실제로 움직이는 손가락을, 그 방향으로' 빠르게 움직일 때만 발동.
-    if(actionPhase<0 && ACTION_SIG && ACTION.length>1 && cooldown===0 && charSpeed>spike && cos>simThresh){actionPhase=0;}
+    // 특징 DOF 트리거(3조건 모두):
+    //  ① charSpeed>spike (절대 하한)  ② cos>simThresh (그 동작 방향에 집중)
+    //  ③ charSpeed>relFactor×평소기준선 (걷던 것보다 '갑자기 훨씬 큰' 급변) → 걷기 중 오발동 억제
+    // Walk도 검지를 쓰므로 방향만으론 못 가림 → '평소 대비 급상승'이 동작/보행을 가르는 핵심.
+    if(actionPhase<0 && ACTION_SIG && ACTION.length>1 && cooldown===0
+       && charSpeed>spike && cos>simThresh && charSpeed>relFactor*prevCharEma){actionPhase=0;}
     let res;
     if(actionPhase>=0){
       res=interpFrames(ACTION,actionPhase);
@@ -185,5 +196,5 @@ export function createEngine(data,{temperature=8.0}={}){
   function blendState(){return blendStateObj;}
   function blendFrac(){return blendStateObj.frac;}   // 하위호환
   return {ROM,MAPPED,LEGS,POSES,WALK,refH,refA0,refA,BILATERAL,ACTION_SIG,MAPPED_POS,ACTION_NAME,
-          recenter,transformDirect,transformKeyframe,transformBlend,resetBlend,blendFrac,blendState};
+          recenter,transformDirect,transformKeyframe,keyframeState,transformBlend,resetBlend,blendFrac,blendState};
 }
