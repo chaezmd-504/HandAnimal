@@ -46,7 +46,7 @@ const E=createEngine({mapping,skeleton,poses,bone},{temperature:8.0});
 const N=TARGET_PROFILES.length;              // 전체 프로파일(4개)
 const targets=pickTargets(E,N,METHOD);
 document.getElementById("sub").textContent=
-  `사람 손 제스처 ${N}종을 ${METHOD} 순방향 매핑으로 변환한 아바타 목표. 각 다리 막대 = 숙임량(|각도|/60, 아바타에 보이는 값).`;
+  `사람 손 제스처 ${N}종을 ${METHOD} 순방향 매핑으로 변환한 아바타 목표. 각 다리 막대 = 숙임량(|각도|/40, 아바타에 보이는 값). 앞 3개가 스터디 목표.`;
 
 const grid=document.getElementById("grid");
 for(let i=0;i<targets.length;i++){

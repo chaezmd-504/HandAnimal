@@ -18,8 +18,8 @@ const FINGERS = ["index", "middle", "ring", "pinky"];
 export const TARGET_PROFILES = [
   { name: "앞 두 손가락 굽히기",   flex: { index: .95, middle: .90, ring: .05, pinky: .05 }, thumb: .40 },
   { name: "뒤 두 손가락 굽히기",   flex: { index: .05, middle: .05, ring: .90, pinky: .95 }, thumb: .40 },
-  { name: "네 손가락 모두 굽히기", flex: { index: .92, middle: .92, ring: .92, pinky: .92 }, thumb: .60 },
   { name: "네 손가락 쫙 펴기",     flex: { index: .05, middle: .05, ring: .05, pinky: .05 }, thumb: .15 },
+  { name: "네 손가락 모두 굽히기", flex: { index: .92, middle: .92, ring: .92, pinky: .92 }, thumb: .60 },
 ];
 
 // 손가락 간 커플링(enslaving): 한 손가락만 독립으로 극단까지 가지 못하고 이웃이 함께 움직인다.
