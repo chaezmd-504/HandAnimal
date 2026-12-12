@@ -15,11 +15,13 @@ const FINGERS = ["index", "middle", "ring", "pinky"];
 // 이름은 참가자에게 보이는 '손 동작' 기준(동물 무관).
 // 서로 '확연히 다른 다리 패턴'이 나오도록 극단 대비로 설계(측정상 frac RMS 거리 0.30~0.43,
 // 완료 임계값 0.16의 2배 이상 → 눈으로 명확히 구별). 앞 3개가 스터디 목표(N_TRIALS=3).
+// 수행이 쉬운 동작만 사용(한손 전부 or 한 손가락만) — 여러 손가락을 따로 움직이는 혼란 제거.
+// 측정 구분도 0.37~0.51(완료 임계 0.16의 2배+). 앞 3개가 스터디 목표(N_TRIALS=3).
 export const TARGET_PROFILES = [
-  { name: "앞 두 손가락 굽히기",   flex: { index: .95, middle: .90, ring: .05, pinky: .05 }, thumb: .40 },
-  { name: "뒤 두 손가락 굽히기",   flex: { index: .05, middle: .05, ring: .90, pinky: .95 }, thumb: .40 },
-  { name: "네 손가락 쫙 펴기",     flex: { index: .05, middle: .05, ring: .05, pinky: .05 }, thumb: .15 },
-  { name: "네 손가락 모두 굽히기", flex: { index: .92, middle: .92, ring: .92, pinky: .92 }, thumb: .60 },
+  { name: "주먹 꽉 쥐기",     flex: { index: .92, middle: .92, ring: .92, pinky: .92 }, thumb: .60 },
+  { name: "손 쫙 펴기",       flex: { index: .05, middle: .05, ring: .05, pinky: .05 }, thumb: .15 },
+  { name: "검지만 굽히기",    flex: { index: .92, middle: .05, ring: .05, pinky: .05 }, thumb: .40 },
+  { name: "새끼만 굽히기",    flex: { index: .05, middle: .05, ring: .05, pinky: .92 }, thumb: .40 },
 ];
 
 // 손가락 간 커플링(enslaving): 한 손가락만 독립으로 극단까지 가지 못하고 이웃이 함께 움직인다.

@@ -278,7 +278,7 @@ function startMethod(){
 function startTrial(){
   state.belowSince=0;state.trialStart=performance.now();
   state.errMin=Infinity;state.errStart=null;state.errPrev=null;state.pathAccum=0;
-  $("taskProg").textContent=`목표 ${state.ti+1} / ${state.targets.length}`;
+  $("taskProg").textContent=`목표 ${state.ti+1} / ${state.targets.length}  ·  손 동작: ${state.targets[state.ti].name}`;
   $("taskMsg").textContent="목표 자세에 맞추세요";
 }
 function finishTrial(matched){
