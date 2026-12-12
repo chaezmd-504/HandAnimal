@@ -102,8 +102,8 @@
 
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
 }}
 </script>
 <script type="module">
@@ -408,8 +408,8 @@ async function boot(){
   if(!SIM){
     $("wstatus").textContent="손 인식 모델 로딩 중… (처음엔 수 초 걸릴 수 있어요)";
     try{
-      const { HandLandmarker, FilesetResolver }=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14");
-      const fs=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+      const { HandLandmarker, FilesetResolver }=await import("https://unpkg.com/@mediapipe/tasks-vision@0.10.14");
+      const fs=await FilesetResolver.forVisionTasks("https://unpkg.com/@mediapipe/tasks-vision@0.10.14/wasm");
       landmarker=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});
     }catch(e){ throw new Error("손 인식 모델(MediaPipe) 로딩 실패 — 인터넷 연결을 확인하세요. ("+e.message+")"); }
     $("wstatus").textContent="카메라 권한을 허용해주세요…";

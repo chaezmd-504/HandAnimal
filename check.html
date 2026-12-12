@@ -50,7 +50,7 @@
 </div>
 
 <script type="module">
-import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+import { HandLandmarker, FilesetResolver } from "https://unpkg.com/@mediapipe/tasks-vision@0.10.14";
 import { createEngine, computeDOF } from "./engine.js";
 
 const $=id=>document.getElementById(id);
@@ -103,7 +103,7 @@ async function run(){
   // 3) 모델
   set("model","wait","로딩 중…");
   try{
-    const fs=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    const fs=await FilesetResolver.forVisionTasks("https://unpkg.com/@mediapipe/tasks-vision@0.10.14/wasm");
     landmarker=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});
     set("model","ok","OK");
   }catch(e){set("model","err","실패");verdict("bad","모델 로드 실패 — 인터넷 확인. ("+e.message+")");return;}

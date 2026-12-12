@@ -44,7 +44,7 @@
 </div>
 
 <script type="module">
-import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+import { HandLandmarker, FilesetResolver } from "https://unpkg.com/@mediapipe/tasks-vision@0.10.14";
 
 const statusEl = document.getElementById("status");
 const startBtn = document.getElementById("start");
@@ -93,7 +93,7 @@ let handLandmarker = null, video = null, running = false, lastVideoTime = -1;
 async function init(){
   statusEl.textContent = "모델 로딩 중…";
   const fileset = await FilesetResolver.forVisionTasks(
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    "https://unpkg.com/@mediapipe/tasks-vision@0.10.14/wasm");
   handLandmarker = await HandLandmarker.createFromOptions(fileset, {
     baseOptions:{ modelAssetPath:
       "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" },
