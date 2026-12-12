@@ -107,7 +107,7 @@
 }}
 </script>
 <script type="module">
-import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+// MediaPipe는 boot()에서 동적 import — CDN 실패가 페이지 전체(버튼 핸들러)를 죽이지 않도록.
 import { createEngine, computeDOF, DOF_NAMES, HD, clip } from "./engine.js";
 import { pickTargets as _pickTargets, poseError as _poseError, scoreSurvey, pathRatio } from "./study_logic.js";
 import { createAvatar3D, ANIMAL_CFG } from "./avatar3d.js";
@@ -408,6 +408,7 @@ async function boot(){
   if(!SIM){
     $("wstatus").textContent="손 인식 모델 로딩 중… (처음엔 수 초 걸릴 수 있어요)";
     try{
+      const { HandLandmarker, FilesetResolver }=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14");
       const fs=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
       landmarker=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});
     }catch(e){ throw new Error("손 인식 모델(MediaPipe) 로딩 실패 — 인터넷 연결을 확인하세요. ("+e.message+")"); }
