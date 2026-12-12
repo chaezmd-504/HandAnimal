@@ -87,7 +87,7 @@ export async function createAvatar3D(canvas, animal, opts = {}) {
         const a = legAim[jm.boneName]; if (!a) continue;
         // 각 다리는 자기 관절 각도만으로 숙인다(좌우 독립). 예전엔 l↔r을 평균내 대칭으로 묶어
         // 양손·좌우 다리가 함께 움직였는데, 양손 독립 제어 평가에선 이를 제거한다.
-        const frac = Math.min(1, Math.abs(joints[jid] ?? 0) / 60);
+        const frac = Math.min(1, Math.abs(joints[jid] ?? 0) / 40);   // AIM_CAP(study_logic)과 일치
         const qFull = new THREE.Quaternion().setFromUnitVectors(a.curDir, a.targetDir);
         const qAmt  = new THREE.Quaternion().slerpQuaternions(IDENT, qFull, frac);
         const restWorld = a.parentWQ.clone().multiply(a.rest);

@@ -13,11 +13,13 @@ const FINGERS = ["index", "middle", "ring", "pinky"];
 // 사람 손으로 가능한 자연 제스처 프로파일 (손가락 flex 세기 0~1; 0=쫙 폄, 1=꽉 굽힘).
 // 서로 뚜렷이 다른 포즈(펴기/앞굽힘/뒤굽힘/전체굽힘)로 변화를 주되, 손가락 간 커플링으로 재현 가능 범위 유지.
 // 이름은 참가자에게 보이는 '손 동작' 기준(동물 무관).
+// 서로 '확연히 다른 다리 패턴'이 나오도록 극단 대비로 설계(측정상 frac RMS 거리 0.30~0.43,
+// 완료 임계값 0.16의 2배 이상 → 눈으로 명확히 구별). 앞 3개가 스터디 목표(N_TRIALS=3).
 export const TARGET_PROFILES = [
-  { name: "네 손가락 쫙 펴기",   flex: { index: .05, middle: .05, ring: .05, pinky: .05 }, thumb: .15 },
-  { name: "앞 손가락만 굽히기",  flex: { index: .85, middle: .75, ring: .15, pinky: .10 }, thumb: .40 },
-  { name: "뒤 손가락만 굽히기",  flex: { index: .10, middle: .15, ring: .75, pinky: .85 }, thumb: .40 },
-  { name: "네 손가락 꽉 굽히기", flex: { index: .85, middle: .85, ring: .80, pinky: .75 }, thumb: .55 },
+  { name: "앞 두 손가락 굽히기",   flex: { index: .95, middle: .90, ring: .05, pinky: .05 }, thumb: .40 },
+  { name: "뒤 두 손가락 굽히기",   flex: { index: .05, middle: .05, ring: .90, pinky: .95 }, thumb: .40 },
+  { name: "네 손가락 모두 굽히기", flex: { index: .92, middle: .92, ring: .92, pinky: .92 }, thumb: .60 },
+  { name: "네 손가락 쫙 펴기",     flex: { index: .05, middle: .05, ring: .05, pinky: .05 }, thumb: .15 },
 ];
 
 // 손가락 간 커플링(enslaving): 한 손가락만 독립으로 극단까지 가지 못하고 이웃이 함께 움직인다.
@@ -72,12 +74,23 @@ export function pickTargets(E, nTrials = 3, method = "direct") {
 }
 
 // ROM 정규화 RMS 오차 (0=완전 일치).
-export function poseError(E, cur, tgt) {
+// aim=true(거미): 아바타가 실제로 보여주는 값(|각도|/60, 0~1 clip — avatar3d aim 렌더와 동일)으로 비교해
+// '보이는 대로 채점'한다. 부호·60°초과는 렌더에 반영되지 않으므로 각도 공간에서 재면 "비슷하게 생겼는데
+// 일치도 낮음"이 생긴다. 말(axis)은 부호·크기를 그대로 렌더하므로 ROM 정규화 각도 오차를 쓴다.
+const AIM_CAP = 40;   // avatar3d.js aim 모드의 frac = |angle|/AIM_CAP 과 반드시 일치
+export function poseError(E, cur, tgt, aim = false) {
   let s = 0, n = 0;
   for (const j of E.MAPPED) {
-    const rm = E.ROM[j];
-    const span = rm ? (rm[1] - rm[0]) : 180;
-    const d = ((cur[j] ?? 0) - (tgt[j] ?? 0)) / (span + 1e-8);
+    let d;
+    if (aim) {
+      const pc = clip(Math.abs(cur[j] ?? 0) / AIM_CAP, 0, 1);
+      const pt = clip(Math.abs(tgt[j] ?? 0) / AIM_CAP, 0, 1);
+      d = pc - pt;
+    } else {
+      const rm = E.ROM[j];
+      const span = rm ? (rm[1] - rm[0]) : 180;
+      d = ((cur[j] ?? 0) - (tgt[j] ?? 0)) / (span + 1e-8);
+    }
     s += d * d; n++;
   }
   return Math.sqrt(s / n);

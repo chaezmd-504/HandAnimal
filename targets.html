@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>목표 포즈 갤러리</title>
+<style>
+  body{margin:0;background:#0f1216;color:#e6e9ee;font-family:system-ui,"Malgun Gothic",sans-serif}
+  h1{font-size:18px;padding:14px 18px 0;margin:0}
+  .sub{padding:2px 18px 10px;color:#9aa2ab;font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:12px 18px}
+  .card{background:#171b21;border:1px solid #262c35;border-radius:12px;padding:10px}
+  .card h2{font-size:15px;margin:2px 0 6px}
+  canvas{width:100%;height:300px;display:block;background:#0c0f13;border-radius:8px}
+  .legs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px;font-size:11px}
+  .leg{background:#0c0f13;border-radius:6px;padding:4px 6px}
+  .leg b{color:#5fd38a}
+  .bar{height:5px;background:#262c35;border-radius:3px;margin-top:3px;overflow:hidden}
+  .bar>i{display:block;height:100%;background:#5fd38a}
+  .side{color:#6fa8e6}
+</style></head>
+<body>
+<h1 id="ttl">목표 포즈 갤러리</h1>
+<div class="sub" id="sub">로딩 중…</div>
+<div class="grid" id="grid"></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import { createEngine, clip } from "./engine.js";
+import { pickTargets, TARGET_PROFILES } from "./study_logic.js";
+import { createAvatar3D, ANIMAL_CFG } from "./avatar3d.js";
+
+const params=new URLSearchParams(location.search);
+const ANIMAL=(params.get("animal")||"spider").toLowerCase();
+const METHOD=(params.get("method")||"direct").toLowerCase();
+const AIM=ANIMAL_CFG[ANIMAL]?.mode==="aim";
+document.getElementById("ttl").textContent=`목표 포즈 갤러리 — ${ANIMAL==="horse"?"말":"거미"} / ${METHOD.toUpperCase()}`;
+
+const names=ANIMAL==="horse"
+  ? ["horse_mapping","horse","horse_poses","bone_map_horse"]
+  : ["spider_mapping","spider","spider_poses","bone_map_spider"];
+const [mapping,skeleton,poses,bone]=await Promise.all(names.map(n=>fetch(`data/${n}.json`).then(r=>r.json())));
+const E=createEngine({mapping,skeleton,poses,bone},{temperature:8.0});
+
+const N=TARGET_PROFILES.length;              // 전체 프로파일(4개)
+const targets=pickTargets(E,N,METHOD);
+document.getElementById("sub").textContent=
+  `사람 손 제스처 ${N}종을 ${METHOD} 순방향 매핑으로 변환한 아바타 목표. 각 다리 막대 = 숙임량(|각도|/60, 아바타에 보이는 값).`;
+
+const grid=document.getElementById("grid");
+for(let i=0;i<targets.length;i++){
+  const t=targets[i], prof=TARGET_PROFILES[i];
+  const card=document.createElement("div");card.className="card";
+  const flexTxt=Object.entries(prof.flex).map(([k,v])=>`${k[0]}:${v}`).join(" ");
+  card.innerHTML=`<h2>${i+1}. ${t.name}</h2>
+    <canvas id="c${i}" width="360" height="300"></canvas>
+    <div style="font-size:11px;color:#9aa2ab;margin-top:6px">손 flex ${flexTxt}</div>
+    <div class="legs" id="legs${i}"></div>`;
+  grid.appendChild(card);
+  const av=await createAvatar3D(card.querySelector(`#c${i}`),ANIMAL,{tint:0x5fd38a});
+  av.setJoints(t.pose);
+  // 다리별 숙임량 표시
+  const legsEl=card.querySelector(`#legs${i}`);
+  for(const [jid,ang] of Object.entries(t.pose)){
+    const frac=clip(Math.abs(ang)/40,0,1);   // avatar3d aim cap과 일치
+    const side=jid[0]==="l"?"L":jid[0]==="r"?"R":"";
+    const d=document.createElement("div");d.className="leg";
+    d.innerHTML=`<span class="side">${side}</span> ${jid.replace(/^[lr]_/,"")}<br><b>${ang.toFixed(0)}°</b>
+      <div class="bar"><i style="width:${(frac*100).toFixed(0)}%"></i></div>`;
+    legsEl.appendChild(d);
+  }
+}
+window.__ready=true;
+</script>
+</body></html>
