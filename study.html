@@ -117,7 +117,8 @@ const ANIMAL = (params.get("animal") || "spider").toLowerCase();
 const ANIMAL_KO = ANIMAL === "horse" ? "말" : "거미";
 const AIM_MODE = (ANIMAL_CFG[ANIMAL]?.mode === "aim");   // 거미: 보이는 대로(frac) 채점
 const SIM = params.has("sim");
-if(SIM) document.getElementById("simpill").style.display="inline-block";
+const AUTO = params.has("auto");   // ?auto: 합성 손이 각 목표의 "정답 손"을 자동으로 먹여 전 과정 무인 검증
+if(SIM||AUTO) document.getElementById("simpill").style.display="inline-block";
 const round2=v=>Math.round(v*100)/100;
 const $=id=>document.getElementById(id);
 
@@ -211,7 +212,14 @@ function simHands(){
   state.handCount=2;
   return {left:mk(0),right:mk(3.14)};
 }
+function autoHands(){
+  state.handCount=2;
+  if(state.method==="blend") return simHands();   // blend: 흔들리는 합성 손 → 보행 유도
+  const h=(state.targets&&state.targets[state.ti]&&state.targets[state.ti].hand)||{};
+  return {left:h,right:h};                          // task: 현재 목표의 "정답 손"
+}
 async function detectHands(){
+  if(AUTO) return autoHands();
   if(SIM) return simHands();
   if(video.currentTime===lastT) return null; lastT=video.currentTime;
   const res=landmarker.detectForVideo(video,performance.now());
@@ -396,7 +404,7 @@ $("upload").addEventListener("click",async()=>{
 });
 
 async function boot(){
-  if(!SIM && !window.isSecureContext && !/^(localhost|127\.0\.0\.1|\[::1\])/.test(location.hostname)){
+  if(!SIM && !AUTO && !window.isSecureContext && !/^(localhost|127\.0\.0\.1|\[::1\])/.test(location.hostname)){
     throw new Error("카메라는 https 또는 localhost 에서만 작동합니다. 주소를 확인하거나 ?sim=1 로 체험하세요.");
   }
   $("wstatus").textContent="데이터·모델 로딩 중…";
@@ -405,7 +413,7 @@ async function boot(){
   $("wstatus").textContent="3D 아바타 로딩 중…";
   try{ await initAvatars(); }
   catch(e){ throw new Error("3D 아바타(FBX) 로딩 실패 — models/ 폴더를 확인하세요. ("+e.message+")"); }
-  if(!SIM){
+  if(!SIM && !AUTO){
     $("wstatus").textContent="손 인식 모델 로딩 중… (처음엔 수 초 걸릴 수 있어요)";
     try{
       const { HandLandmarker, FilesetResolver }=await import("https://unpkg.com/@mediapipe/tasks-vision@0.10.14");
