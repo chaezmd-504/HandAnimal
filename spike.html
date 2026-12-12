@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웹 손추적 스파이크 — HandAnimal</title>
+<style>
+  body{margin:0;background:#111418;color:#e8eaed;font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;}
+  .wrap{max-width:980px;margin:0 auto;padding:20px;}
+  h1{font-size:1.1rem;margin:0 0 4px;}
+  .sub{color:#9aa2ab;font-size:.85rem;margin:0 0 14px;}
+  .row{display:flex;gap:16px;flex-wrap:wrap;}
+  .panel{background:#1a1e24;border:1px solid #2b2f35;border-radius:12px;padding:12px;}
+  #stage{position:relative;width:480px;max-width:100%;}
+  video{display:none;}
+  canvas{width:100%;border-radius:8px;background:#000;transform:scaleX(-1);}
+  .dofs{min-width:260px;flex:1;}
+  .dof{margin:6px 0;font-size:.8rem;}
+  .dof .lab{display:inline-block;width:90px;color:#9aa2ab;}
+  .bar{display:inline-block;height:10px;background:#1f5fa6;border-radius:5px;vertical-align:middle;transition:width .06s linear;}
+  .bartrack{display:inline-block;width:140px;height:10px;background:#2b2f35;border-radius:5px;vertical-align:middle;overflow:hidden;}
+  button{background:#1f5fa6;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:.9rem;cursor:pointer;}
+  button:disabled{opacity:.5;cursor:default;}
+  .status{font-size:.82rem;color:#9aa2ab;margin:10px 0;min-height:1.2em;}
+  code{background:#0c0e11;padding:1px 5px;border-radius:4px;font-size:.85em;}
+  .ok{color:#5fd38a;} .err{color:#f08a8a;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>웹 손추적 스파이크</h1>
+  <p class="sub">브라우저에서 MediaPipe 손추적 → 20-DOF 손가락 굴신각 추출이 실제로 되는지 검증하는 최소 데모.
+  이게 되면 매핑·아바타·설문을 얹어 전체 웹 실험을 만들 수 있다.</p>
+
+  <button id="start">카메라 시작</button>
+  <div class="status" id="status">대기 중. (http://localhost 또는 https 에서 열어야 카메라가 켜집니다)</div>
+
+  <div class="row">
+    <div class="panel" id="stage">
+      <canvas id="cv" width="480" height="360"></canvas>
+    </div>
+    <div class="panel dofs" id="dofs"><div class="sub">손가락 굴신 (0=폄, 1=접음)</div></div>
+  </div>
+</div>
+
+<script type="module">
+import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+const statusEl = document.getElementById("status");
+const startBtn = document.getElementById("start");
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const dofsEl = document.getElementById("dofs");
+
+// MediaPipe hand 21 landmark 인덱스 → 손가락별 (부모, 관절, 자식) 삼중점으로 굴신각 계산
+const FINGERS = {
+  "검지": [[0,5,6],[5,6,7],[6,7,8]],   // MCP, PIP, DIP
+  "중지": [[0,9,10],[9,10,11],[10,11,12]],
+  "약지": [[0,13,14],[13,14,15],[14,15,16]],
+  "소지": [[0,17,18],[17,18,19],[18,19,20]],
+  "엄지": [[0,1,2],[1,2,3],[2,3,4]],
+};
+const JOINTS = ["MCP","PIP","DIP"];
+
+// 2D 이미지 좌표에서 세 점이 이루는 각(라디안) → 굴신 정규화(펴짐 π≈0, 접힘 0rad≈1)
+function flexion(lm, a, b, c){
+  const v1x = lm[a].x - lm[b].x, v1y = lm[a].y - lm[b].y;
+  const v2x = lm[c].x - lm[b].x, v2y = lm[c].y - lm[b].y;
+  const dot = v1x*v2x + v1y*v2y;
+  const m1 = Math.hypot(v1x,v1y), m2 = Math.hypot(v2x,v2y);
+  if(m1*m2 < 1e-6) return 0;
+  let ang = Math.acos(Math.max(-1,Math.min(1, dot/(m1*m2)))); // 0..π
+  // 펴진 손가락은 ang≈π, 접힌 손가락은 ang 작아짐 → 굴신도 = (π-ang)/π
+  return Math.max(0, Math.min(1, (Math.PI - ang)/Math.PI));
+}
+
+// DOF 막대 UI 구성
+const bars = {};
+for(const f of Object.keys(FINGERS)){
+  for(let j=0;j<3;j++){
+    const id = f+"_"+j;
+    const row = document.createElement("div"); row.className="dof";
+    row.innerHTML = `<span class="lab">${f} ${JOINTS[j]}</span>`+
+      `<span class="bartrack"><span class="bar" id="b_${id}" style="width:0%"></span></span>`+
+      ` <span id="v_${id}" style="color:#9aa2ab">0.00</span>`;
+    dofsEl.appendChild(row);
+    bars[id] = true;
+  }
+}
+
+let handLandmarker = null, video = null, running = false, lastVideoTime = -1;
+
+async function init(){
+  statusEl.textContent = "모델 로딩 중…";
+  const fileset = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  handLandmarker = await HandLandmarker.createFromOptions(fileset, {
+    baseOptions:{ modelAssetPath:
+      "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" },
+    runningMode:"VIDEO", numHands:1
+  });
+  statusEl.textContent = "카메라 요청 중…";
+  video = document.createElement("video"); video.autoplay = true; video.playsInline = true;
+  const stream = await navigator.mediaDevices.getUserMedia({ video:{ width:480, height:360 } });
+  video.srcObject = stream;
+  await video.play();
+  running = true;
+  statusEl.innerHTML = '<span class="ok">작동 중</span> — 손을 카메라에 보여주세요. 20-DOF 추출이 오른쪽 막대에 실시간 표시됩니다.';
+  requestAnimationFrame(loop);
+}
+
+function loop(){
+  if(!running) return;
+  if(video.currentTime !== lastVideoTime){
+    lastVideoTime = video.currentTime;
+    const res = handLandmarker.detectForVideo(video, performance.now());
+    ctx.save(); ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.drawImage(video,0,0,cv.width,cv.height);
+    if(res.landmarks && res.landmarks.length){
+      const lm = res.landmarks[0];
+      // 랜드마크 점
+      ctx.fillStyle="#5fd38a";
+      for(const p of lm){ ctx.beginPath(); ctx.arc(p.x*cv.width, p.y*cv.height, 3, 0, 7); ctx.fill(); }
+      // DOF 업데이트
+      for(const [f, triples] of Object.entries(FINGERS)){
+        triples.forEach((t,j)=>{
+          const val = flexion(lm, t[0], t[1], t[2]);
+          const id = f+"_"+j;
+          document.getElementById("b_"+id).style.width = (val*100).toFixed(0)+"%";
+          document.getElementById("v_"+id).textContent = val.toFixed(2);
+        });
+      }
+    }
+    ctx.restore();
+  }
+  requestAnimationFrame(loop);
+}
+
+startBtn.addEventListener("click", async ()=>{
+  startBtn.disabled = true;
+  try{ await init(); }
+  catch(e){ statusEl.innerHTML = '<span class="err">실패: '+e.message+'</span> (카메라 권한/보안 컨텍스트 확인)'; startBtn.disabled=false; }
+});
+</script>
+</body>
+</html>

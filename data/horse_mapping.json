@@ -6,144 +6,82 @@
       "hand_dof_idx": 7,
       "hand_dof_name": "index_mcp",
       "scale_factor": 1.0244,
-      "Q_score": 3.6002,
-      "hand": "left",
-      "chain_followers": [
-        {
-          "id": "spine_008",
-          "ratio": 0.5
-        }
-      ]
+      "Q_score": 6.6002,
+      "hand": "left"
     },
     "thigh_l": {
       "hand_dof_idx": 15,
       "hand_dof_name": "ring_dip",
       "scale_factor": 0.7589,
-      "Q_score": 3.4718,
-      "hand": "right",
-      "chain_followers": [
-        {
-          "id": "shin_l",
-          "ratio": 0.6
-        },
-        {
-          "id": "foot_l",
-          "ratio": 0.3
-        },
-        {
-          "id": "toe_l",
-          "ratio": 0.15
-        }
-      ]
+      "Q_score": 5.8718,
+      "hand": "right"
     },
     "thigh_r": {
       "hand_dof_idx": 17,
       "hand_dof_name": "pinky_mcp",
       "scale_factor": 0.7663,
-      "Q_score": 3.7388,
-      "hand": "right",
-      "chain_followers": [
-        {
-          "id": "shin_r",
-          "ratio": 0.6
-        },
-        {
-          "id": "foot_r",
-          "ratio": 0.3
-        },
-        {
-          "id": "toe_r",
-          "ratio": 0.15
-        }
-      ]
+      "Q_score": 5.8388,
+      "hand": "right"
     },
     "front_thigh_l": {
       "hand_dof_idx": 7,
       "hand_dof_name": "index_mcp",
       "scale_factor": 0.5956,
-      "Q_score": 3.3771,
-      "hand": "right",
-      "chain_followers": [
-        {
-          "id": "front_shin_l",
-          "ratio": 0.6
-        },
-        {
-          "id": "front_foot_l",
-          "ratio": 0.3
-        },
-        {
-          "id": "front_toe_l",
-          "ratio": 0.15
-        }
-      ]
+      "Q_score": 6.3771,
+      "hand": "right"
     },
     "front_thigh_r": {
       "hand_dof_idx": 12,
       "hand_dof_name": "middle_dip",
       "scale_factor": 0.7378,
-      "Q_score": 3.5895,
-      "hand": "right",
-      "chain_followers": [
-        {
-          "id": "front_shin_r",
-          "ratio": 0.6
-        },
-        {
-          "id": "front_foot_r",
-          "ratio": 0.3
-        },
-        {
-          "id": "front_toe_r",
-          "ratio": 0.15
-        }
-      ]
+      "Q_score": 6.2895,
+      "hand": "right"
     }
   },
   "reference_pose_H": {
     "left": {
+      "thumb_abd": 15.0,
       "wrist_flex": 0.0,
+      "middle_dip": 21.86,
+      "ring_pip": 10.0,
       "pinky_cmc": 5.0,
       "pinky_mcp": 29.45,
-      "index_pip": 10.0,
-      "ring_mcp": 10.0,
       "thumb_ip": 15.0,
-      "thumb_abd": 15.0,
-      "thumb_mcp": 20.0,
-      "middle_pip": 10.0,
+      "wrist_rot": 0.0,
       "index_mcp": 49.3,
-      "pinky_pip": 10.0,
       "wrist_dev": 0.0,
       "index_dip": 10.0,
-      "middle_dip": 21.86,
-      "ring_dip": 34.28,
-      "ring_pip": 10.0,
-      "pinky_dip": 10.0,
-      "wrist_rot": 0.0,
       "thumb_cmc": 20.0,
-      "middle_mcp": 10.0
+      "pinky_pip": 10.0,
+      "pinky_dip": 10.0,
+      "ring_mcp": 10.0,
+      "middle_mcp": 10.0,
+      "ring_dip": 34.28,
+      "index_pip": 10.0,
+      "middle_pip": 10.0,
+      "thumb_mcp": 20.0
     },
     "right": {
+      "thumb_abd": 15.0,
       "wrist_flex": 0.0,
+      "middle_dip": 21.86,
+      "ring_pip": 10.0,
       "pinky_cmc": 5.0,
       "pinky_mcp": 29.45,
-      "index_pip": 10.0,
-      "ring_mcp": 10.0,
       "thumb_ip": 15.0,
-      "thumb_abd": 15.0,
-      "thumb_mcp": 20.0,
-      "middle_pip": 10.0,
+      "wrist_rot": 0.0,
       "index_mcp": 49.3,
-      "pinky_pip": 10.0,
       "wrist_dev": 0.0,
       "index_dip": 10.0,
-      "middle_dip": 21.86,
-      "ring_dip": 34.28,
-      "ring_pip": 10.0,
-      "pinky_dip": 10.0,
-      "wrist_rot": 0.0,
       "thumb_cmc": 20.0,
-      "middle_mcp": 10.0
+      "pinky_pip": 10.0,
+      "pinky_dip": 10.0,
+      "ring_mcp": 10.0,
+      "middle_mcp": 10.0,
+      "ring_dip": 34.28,
+      "index_pip": 10.0,
+      "middle_pip": 10.0,
+      "thumb_mcp": 20.0
     }
   },
   "reference_pose_A": {
@@ -151,22 +89,9 @@
     "thigh_l": 3.49,
     "thigh_r": 16.14,
     "front_thigh_l": 3.62,
-    "front_thigh_r": 1.37,
-    "front_shin_l": 0.0,
-    "front_foot_l": 0.0,
-    "front_toe_l": 0.0,
-    "front_shin_r": 0.0,
-    "front_foot_r": 0.0,
-    "front_toe_r": 0.0,
-    "shin_l": 0.0,
-    "foot_l": 0.0,
-    "toe_l": 0.0,
-    "shin_r": 0.0,
-    "foot_r": 0.0,
-    "toe_r": 0.0,
-    "spine_008": 0.0
+    "front_thigh_r": 1.37
   },
-  "Q_score_reference": 5.5001,
+  "Q_score_reference": 12.1001,
   "bilateral_balance": {
     "n_left": 1,
     "n_right": 4,
