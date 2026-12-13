@@ -315,7 +315,8 @@ async function loop(){
       showTarget(false);
       if(avCur.hasWalkClip){const bs=E.blendState();avCur.setAnimPhase(bs.anim,bs.frac);} else avCur.setJoints(joints);
       const bsa=E.blendState?E.blendState().anim:"Walk";
-      $("taskMsg").textContent=(state.handCount||0)<1?"⚠ 손이 보이지 않습니다":(bsa!=="Walk"?`${bsa} 동작!`:"손을 움직여 걷게 하세요 (빠르게 휙 → 공격)");
+      const isAction=/attack|death|bite|kick/i.test(bsa);   // 동물별 애니 이름 달라 리터럴 비교 X
+      $("taskMsg").textContent=(state.handCount||0)<1?"⚠ 손이 보이지 않습니다":(isAction?"동작!":"손을 움직여 걷게 하세요 (빠르게 휙 → 공격)");
       const el=(performance.now()-state.blendStart)/1000;
       $("errPct").textContent=Math.min(BLEND_SECS,el|0)+"s / "+BLEND_SECS+"s";
       $("errFill").style.width=Math.min(100,el/BLEND_SECS*100)+"%";

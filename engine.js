@@ -125,8 +125,11 @@ export function createEngine(data,{temperature=8.0}={}){
   //  닮은 프레임 혼동을 피하려 기하 최근접이 아니라 '사건(급변) 트리거'로 동작을 구분한다.
   const BY_ANIM={}; for(const po of POSES){(BY_ANIM[po._anim]=BY_ANIM[po._anim]||[]).push(po);}
   for(const k in BY_ANIM) BY_ANIM[k].sort((a,b)=>a._frame-b._frame);
-  const WALK=BY_ANIM["Walk"]||[];
-  const ACTION_NAME=BY_ANIM["Attack1"]?"Attack1":(BY_ANIM["Attack"]?"Attack":(BY_ANIM["Death"]?"Death":null));
+  // 애니 이름은 동물마다 다름(거미 "Walk" / 말 "Horse_001_walk"). 이름 정규식으로 탐지 → 동물 불문 동작.
+  const ANIM_KEYS=Object.keys(BY_ANIM);
+  const WALK_NAME=ANIM_KEYS.find(k=>/^walk$/i.test(k))||ANIM_KEYS.find(k=>/walk/i.test(k))||ANIM_KEYS[0];
+  const WALK=BY_ANIM[WALK_NAME]||[];
+  const ACTION_NAME=ANIM_KEYS.find(k=>/attack|death|bite|kick/i.test(k))||null;
   const ACTION=ACTION_NAME?BY_ANIM[ACTION_NAME]:[];
   // 동작 애니의 '특징 DOF 서명' — 그 애니에서 가장 많이 움직이는 관절(=실제로 변하는 것)을 담당하는
   // 손 DOF에 가중치를 둔 40차원 단위벡터(왼손 0~19 + 오른손 20~39). Attack이면 검지(index_dip)가 지배적.
@@ -148,8 +151,8 @@ export function createEngine(data,{temperature=8.0}={}){
   const ACTION_SIG=animSignature(ACTION);
   let seqCursor=0,seqPrev=null,seqEma=0,charEma=0;
   let actionPhase=-1,cooldown=0;              // actionPhase<0 = Walk 모드
-  let blendStateObj={anim:"Walk",frac:0};
-  function resetBlend(){seqCursor=0;seqPrev=null;seqEma=0;charEma=0;actionPhase=-1;cooldown=0;blendStateObj={anim:"Walk",frac:0};}
+  let blendStateObj={anim:WALK_NAME,frac:0};
+  function resetBlend(){seqCursor=0;seqPrev=null;seqEma=0;charEma=0;actionPhase=-1;cooldown=0;blendStateObj={anim:WALK_NAME,frac:0};}
   // 프레임 리스트를 실수 커서에서 보간 (Euler 최단경로)
   function interpFrames(list,cursor){
     const n=list.length;if(!n)return{};
@@ -187,7 +190,7 @@ export function createEngine(data,{temperature=8.0}={}){
     }else{
       seqCursor=(seqCursor+gain*seqEma)%WALK.length;
       res=interpFrames(WALK,seqCursor);
-      blendStateObj={anim:"Walk",frac:seqCursor/WALK.length};
+      blendStateObj={anim:WALK_NAME,frac:seqCursor/WALK.length};
     }
     return res;
   }
