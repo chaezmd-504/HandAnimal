@@ -107,7 +107,7 @@ const DATA={
 const NAME_KO={spider:"거미",horse:"말"};
 const METHOD_INFO={
   direct:  {t:"Direct — 직접 제어", d:a=>`손가락 굴신이 ${a} 관절에 선형으로 연속 매핑됩니다. 손을 움직이는 만큼 ${a}이(가) 실시간으로 따라옵니다.`},
-  keyframe:{t:"Keyframe — 포즈 블렌딩", d:a=>`미리 정의된 ${a} 포즈들 중 지금 손 모양과 가장 가까운 포즈가 가중 혼합되어 실제 애니 프레임으로 재생됩니다.`},
+  keyframe:{t:"Keyframe — 포즈 블렌딩", d:a=>`미리 정의된 ${a} 포즈들이 지금 손 모양과의 거리에 따라 소프트맥스 가중으로 연속 혼합됩니다. 가까운 포즈일수록 강하게 섞여 부드럽게 전환됩니다.`},
   blend:   {t:"Blend — 동적 보행", d:a=>`손을 움직인 '양'이 보행 사이클 재생 속도가 됩니다. 손을 바삐 움직이면 걷고, 멈추면 정지, 급하게 휙 움직이면 동작(공격 등)이 나옵니다.`},
 };
 
@@ -132,7 +132,7 @@ async function ensureAnimal(a){
   const [mapping,skeleton,poses,bone]=await Promise.all([
     fetch(d.mapping).then(r=>r.json()),fetch(d.skeleton).then(r=>r.json()),
     fetch(d.poses).then(r=>r.json()),fetch(d.bone).then(r=>r.json())]);
-  E[a]=createEngine({mapping,skeleton,poses,bone},{temperature:8.0});
+  E[a]=createEngine({mapping,skeleton,poses,bone},{temperature:4.0}); // 낮출수록 여러 포즈가 부드럽게 섞임(keyframe 끊김↓)
   // 동물마다 캔버스 하나 — 전환 시 show/hide (렌더러 재생성 방지)
   const cv=document.createElement("canvas");cv.width=560;cv.height=440;
   cv.style.display="none";$("avbox").appendChild(cv);
@@ -185,8 +185,9 @@ function loop(){
   if(method==="blend"){
     if(av.hasWalkClip){const bs=eng.blendState();av.setAnimPhase(bs.anim,bs.frac);animName=bs.anim;}
     else {av.setJoints(joints);}
-  }else if(method==="keyframe"&&av.hasWalkClip){
-    const ks=eng.keyframeState();av.setAnimPhase(ks.anim,ks.frac);animName=ks.anim;
+  }else if(method==="keyframe"){
+    // 소프트맥스 가중 블렌드 포즈를 연속 렌더(EMA 적용) — 지배 포즈 클립 점프 제거로 끊김 완화
+    av.setJoints(joints);animName="(포즈 블렌딩)";
   }else{
     av.setJoints(joints);animName="(직접 포즈)";
   }
