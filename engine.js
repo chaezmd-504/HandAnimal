@@ -106,15 +106,21 @@ export function createEngine(data,{temperature=8.0}={}){
   function poseScalar(pose,jid){const raw=pose[jid];if(raw&&typeof raw==="object")return [raw.x||0,raw.y||0,raw.z||0].reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0);return +(raw??0);}
   // 애니별 최대 프레임 인덱스 — dominant 포즈를 FBX 클립 위상(0~1)으로 변환해 '실제 애니 프레임' 그대로 렌더
   const ANIM_MAXF={};for(const p of POSES){const f=p._frame||0;if(f>(ANIM_MAXF[p._anim]||0))ANIM_MAXF[p._anim]=f;}
+  // walk 애니 1종 선정(blend의 WALK_NAME과 동일 규칙: 정확히 'walk' 우선, 없으면 walk 포함 첫째) — WalkBack 등 제외
+  const ALL_ANIMS=[...new Set(POSES.map(p=>p._anim))];
+  const WALK_ANIM=ALL_ANIMS.find(k=>/^walk$/i.test(k))||ALL_ANIMS.find(k=>/walk/i.test(k))||ALL_ANIMS[0];
+  // walkOnly=true면 이 walk 애니 포즈만 블렌드(공격/죽음/뒤로걷기 등 비보행 제외)
+  const WALK_POSE_IDX=POSES.map((p,i)=>p._anim===WALK_ANIM?i:-1).filter(i=>i>=0);
   let kfStateObj={anim:(POSES[0]?._anim)||"Walk",frac:0};
-  function transformKeyframe(hands){
+  function transformKeyframe(hands,walkOnly=false){
     const hl=dofVec(hands.left||{}),hr=dofVec(hands.right||{});
-    const dist=TRIGGERS.map(t=>BILATERAL?(l2full(hl,t.left)+l2full(hr,t.right)):l2full(hr,t.right));
-    const w=softmax(dist.map(d=>-d*temperature));
-    let bi=0;for(let i=1;i<w.length;i++)if(w[i]>w[bi])bi=i;   // dominant 포즈(argmax)
-    const bp=POSES[bi];const mf=ANIM_MAXF[bp._anim]||1;
+    const cand=(walkOnly&&WALK_POSE_IDX.length)?WALK_POSE_IDX:POSES.map((_,i)=>i);
+    const dist=cand.map(i=>{const t=TRIGGERS[i];return BILATERAL?(l2full(hl,t.left)+l2full(hr,t.right)):l2full(hr,t.right);});
+    const wv=softmax(dist.map(d=>-d*temperature));
+    let bk=0;for(let k=1;k<wv.length;k++)if(wv[k]>wv[bk])bk=k;   // dominant 포즈(argmax)
+    const bp=POSES[cand[bk]];const mf=ANIM_MAXF[bp._anim]||1;
     kfStateObj={anim:bp._anim,frac:mf?((bp._frame||0)/mf):0};
-    const res={};for(const j of MAPPED){let v=0;for(let i=0;i<POSES.length;i++)v+=w[i]*poseScalar(POSES[i],j);res[j]=round2(v);}
+    const res={};for(const j of MAPPED){let v=0;for(let k=0;k<cand.length;k++)v+=wv[k]*poseScalar(POSES[cand[k]],j);res[j]=round2(v);}
     return res;
   }
   function keyframeState(){return kfStateObj;}   // 마지막 transformKeyframe의 dominant 애니/위상

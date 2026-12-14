@@ -273,8 +273,8 @@ function loop(){
     const eng=E[animal], av=AV[animal];
     let joints;
     if(curMethod==="direct")joints=eng.transformDirect(hands,eng.refA);
-    else if(curMethod==="keyframe")joints=eng.transformKeyframe(hands);
-    else joints=eng.transformBlend(hands);
+    else if(curMethod==="keyframe")joints=eng.transformKeyframe(hands,true);   // walk 포즈만 블렌드
+    else joints=eng.transformBlend(hands,{spike:1e9});                         // 동작 트리거 끔 → walk만
     joints=smoothJoints(joints);
     if(curMethod==="blend"&&av.hasWalkClip){const bs=eng.blendState();av.setAnimPhase(bs.anim,bs.frac);}
     else av.setJoints(joints);
