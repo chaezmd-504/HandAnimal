@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>손으로 동물 움직이기 — 데모 (거미 · 말)</title>
+<style>
+  :root{--bg:#0f1216;--panel:#171b21;--line:#272c34;--fg:#e8eaed;--mut:#9aa2ab;--accent:#5fd38a;--accent2:#6fa8e6;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;}
+  .wrap{max-width:1040px;margin:0 auto;padding:16px;}
+  h1{font-size:1.15rem;margin:0 0 2px;}
+  .sub{color:var(--mut);font-size:.84rem;margin:0 0 14px;}
+  .bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:12px;}
+  .grp{display:flex;align-items:center;gap:6px;}
+  .grp>span.lbl{color:var(--mut);font-size:.8rem;margin-right:2px;}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .seg button{background:transparent;color:var(--fg);border:0;padding:8px 14px;font-size:.9rem;cursor:pointer;border-right:1px solid var(--line);}
+  .seg button:last-child{border-right:0;}
+  .seg button.on{background:var(--accent);color:#06240f;font-weight:700;}
+  button.act{background:var(--accent2);color:#04131f;border:0;border-radius:8px;padding:8px 16px;font-size:.9rem;font-weight:700;cursor:pointer;}
+  button.act.ghost{background:transparent;color:var(--accent2);border:1.5px solid var(--accent2);}
+  .stage{display:flex;gap:12px;flex-wrap:wrap;}
+  .avbox{position:relative;background:#0a0d11;border:1px solid var(--line);border-radius:12px;flex:1 1 560px;min-height:420px;display:flex;align-items:center;justify-content:center;}
+  .avbox canvas{display:block;border-radius:12px;}
+  .side{flex:0 0 300px;display:flex;flex-direction:column;gap:10px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+  .card h3{margin:0 0 6px;font-size:.92rem;}
+  .card p{margin:0;color:var(--mut);font-size:.82rem;line-height:1.55;}
+  #cam{transform:scaleX(-1);border-radius:8px;background:#000;width:100%;display:block;}
+  .stat{display:flex;justify-content:space-between;font-size:.82rem;padding:3px 0;border-bottom:1px solid var(--line);}
+  .stat:last-child{border-bottom:0;}
+  .stat b{color:var(--accent);font-weight:600;}
+  .pill{display:inline-block;font-size:.72rem;background:#1b2430;color:var(--accent2);border-radius:999px;padding:2px 9px;}
+  .note{color:var(--mut);font-size:.78rem;margin-top:10px;}
+  a{color:var(--accent2);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>손으로 동물 움직이기 — 데모 🖐️→🕷️🐴</h1>
+  <p class="sub">RGB 웹캠으로 손을 움직여 동물 아바타를 실시간 제어합니다. 영상은 <b>브라우저 안에서만</b> 처리되며 저장·전송되지 않습니다. (카메라가 없으면 <b>SIM</b> 모드로 합성 손을 넣어볼 수 있어요.)</p>
+
+  <div class="bar">
+    <div class="grp"><span class="lbl">동물</span>
+      <div class="seg" id="segAnimal">
+        <button data-v="spider" class="on">🕷️ 거미</button>
+        <button data-v="horse">🐴 말</button>
+      </div>
+    </div>
+    <div class="grp"><span class="lbl">제어 방식</span>
+      <div class="seg" id="segMethod">
+        <button data-v="direct" class="on">Direct</button>
+        <button data-v="keyframe">Keyframe</button>
+        <button data-v="blend">Blend</button>
+      </div>
+    </div>
+    <div class="grp">
+      <button class="act" id="btnCam">📷 웹캠 시작</button>
+      <button class="act ghost" id="btnSim">▶ SIM</button>
+      <button class="act ghost" id="btnStop">■ 정지</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="avbox" id="avbox">
+      <span id="avLoading" style="color:var(--mut);font-size:.85rem">아바타 로딩 중…</span>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h3>카메라 <span class="pill" id="modePill">대기</span></h3>
+        <canvas id="cam" width="300" height="225"></canvas>
+      </div>
+      <div class="card">
+        <h3 id="mTitle">Direct — 직접 제어</h3>
+        <p id="mDesc"></p>
+      </div>
+      <div class="card">
+        <div class="stat"><span>인식된 손</span><b id="sHands">—</b></div>
+        <div class="stat"><span>현재 동작</span><b id="sAnim">—</b></div>
+        <div class="stat"><span>제어 관절 수</span><b id="sJoints">—</b></div>
+        <div class="stat"><span>FPS</span><b id="sFps">—</b></div>
+      </div>
+      <p class="note">양손이 모두 화면에 보이게 하세요. 크롬 최신 버전 권장 · <a href="index.html">사용자 평가로</a></p>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import { createEngine, computeDOF } from "./engine.js";
+import { createAvatar3D } from "./avatar3d.js";
+
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+const AUTO=params.has("auto");
+const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+const DATA={
+  spider:{mapping:"data/spider_mapping.json",skeleton:"data/spider.json",poses:"data/spider_poses.json",bone:"data/bone_map_spider.json"},
+  horse: {mapping:"data/horse_mapping.json", skeleton:"data/horse.json", poses:"data/horse_poses.json", bone:"data/bone_map_horse.json"},
+};
+const NAME_KO={spider:"거미",horse:"말"};
+const METHOD_INFO={
+  direct:  {t:"Direct — 직접 제어", d:a=>`손가락 굴신이 ${a} 관절에 선형으로 연속 매핑됩니다. 손을 움직이는 만큼 ${a}이(가) 실시간으로 따라옵니다.`},
+  keyframe:{t:"Keyframe — 포즈 블렌딩", d:a=>`미리 정의된 ${a} 포즈들 중 지금 손 모양과 가장 가까운 포즈가 가중 혼합되어 실제 애니 프레임으로 재생됩니다.`},
+  blend:   {t:"Blend — 동적 보행", d:a=>`손을 움직인 '양'이 보행 사이클 재생 속도가 됩니다. 손을 바삐 움직이면 걷고, 멈추면 정지, 급하게 휙 움직이면 동작(공격 등)이 나옵니다.`},
+};
+
+// ── 상태 ──
+let animal="spider", method="direct";
+const E={}, AV={};                 // 동물별 엔진·아바타 (lazy)
+let landmarker=null, video=null, running=false, source=null; // source: "cam" | "sim"
+let lastT=-1, simT=0, frames=0, fpsLast=performance.now();
+
+const cam=$("cam"), cc=cam.getContext("2d");
+
+// ── 2단계 EMA 스무딩 (study.html / main.py 동일) ──
+const EMA_ALPHA=0.7, EMA_OVR={wrist_flex:0.25,wrist_rot:0.20,thumb_abd:0.35}, JOINTS_EMA=0.35;
+let dofEma={}, jointsEma={};
+function resetEma(){dofEma={};jointsEma={};}
+function smoothDOF(side,raw){const prev=dofEma[side],sm={};for(const k in raw){const a=EMA_OVR[k]??EMA_ALPHA;sm[k]=a*raw[k]+(1-a)*(prev?(prev[k]??raw[k]):raw[k]);}dofEma[side]=sm;return sm;}
+function smoothJoints(j){const out={};for(const k in j){out[k]=JOINTS_EMA*j[k]+(1-JOINTS_EMA)*(k in jointsEma?jointsEma[k]:j[k]);jointsEma[k]=out[k];}return out;}
+
+async function ensureAnimal(a){
+  if(E[a]&&AV[a])return;
+  const d=DATA[a];
+  const [mapping,skeleton,poses,bone]=await Promise.all([
+    fetch(d.mapping).then(r=>r.json()),fetch(d.skeleton).then(r=>r.json()),
+    fetch(d.poses).then(r=>r.json()),fetch(d.bone).then(r=>r.json())]);
+  E[a]=createEngine({mapping,skeleton,poses,bone},{temperature:8.0});
+  // 동물마다 캔버스 하나 — 전환 시 show/hide (렌더러 재생성 방지)
+  const cv=document.createElement("canvas");cv.width=560;cv.height=440;
+  cv.style.display="none";$("avbox").appendChild(cv);
+  AV[a]=await createAvatar3D(cv,a,{tint:0x5fd38a});
+  AV[a]._canvas=cv;
+  const ld=$("avLoading");if(ld)ld.style.display="none";
+}
+function showAnimal(a){for(const k in AV)AV[k]._canvas.style.display=(k===a?"block":"none");}
+
+// ── 합성 손 (SIM) : study.simHands ──
+function simHands(){
+  simT+=0.05;const tt=simT;
+  const mk=ph=>{const d={},f=x=>(Math.sin(x)*0.5+0.5);
+    d.index_mcp=f(tt+ph)*90;d.middle_mcp=f(tt+ph+0.5)*90;d.ring_mcp=f(tt+ph+1)*90;d.pinky_mcp=f(tt+ph+1.5)*80;
+    d.index_pip=f(tt+ph)*110;d.middle_pip=f(tt+ph+0.5)*110;
+    d.wrist_flex=Math.sin(tt*0.7+ph)*50;d.wrist_rot=Math.sin(tt*0.5+ph)*60;return d;};
+  cc.fillStyle="#111";cc.fillRect(0,0,cam.width,cam.height);
+  cc.fillStyle="#5fd38a";cc.font="14px sans-serif";cc.fillText("SIM 모드 (카메라 없음)",14,26);
+  return {hands:{left:mk(0),right:mk(3.14)},count:2};
+}
+function camHands(){
+  if(video.currentTime===lastT)return null; lastT=video.currentTime;
+  const res=landmarker.detectForVideo(video,performance.now());
+  cc.clearRect(0,0,cam.width,cam.height);cc.drawImage(video,0,0,cam.width,cam.height);
+  const hands={};
+  if(res.landmarks)for(let i=0;i<res.landmarks.length;i++){
+    const lm=res.landmarks[i],wl=res.worldLandmarks[i];
+    const side=(res.handedness[i][0].categoryName||"Right").toLowerCase();
+    cc.strokeStyle=side==="left"?"#5fd38a":"#6fa8e6";cc.lineWidth=2;
+    for(const[a,b]of CONN){cc.beginPath();cc.moveTo(lm[a].x*cam.width,lm[a].y*cam.height);cc.lineTo(lm[b].x*cam.width,lm[b].y*cam.height);cc.stroke();}
+    hands[side]=smoothDOF(side,computeDOF(wl,lm));
+  }
+  return {hands,count:Object.keys(hands).length};
+}
+
+function loop(){
+  if(!running)return;
+  requestAnimationFrame(loop);
+  const got = source==="sim" ? simHands() : camHands();
+  if(!got){return;}
+  const {hands,count}=got;
+  const eng=E[animal], av=AV[animal];
+  let joints;
+  if(method==="direct")joints=eng.transformDirect(hands,eng.refA);
+  else if(method==="keyframe")joints=eng.transformKeyframe(hands);
+  else joints=eng.transformBlend(hands);
+  joints=smoothJoints(joints);
+
+  let animName="rest";
+  if(method==="blend"){
+    if(av.hasWalkClip){const bs=eng.blendState();av.setAnimPhase(bs.anim,bs.frac);animName=bs.anim;}
+    else {av.setJoints(joints);}
+  }else if(method==="keyframe"&&av.hasWalkClip){
+    const ks=eng.keyframeState();av.setAnimPhase(ks.anim,ks.frac);animName=ks.anim;
+  }else{
+    av.setJoints(joints);animName="(직접 포즈)";
+  }
+
+  // HUD
+  $("sHands").textContent=count+" 손"+(eng.BILATERAL&&count<2?" ⚠ 양손 필요":"");
+  $("sAnim").textContent=animName;
+  $("sJoints").textContent=Object.keys(joints).length;
+  frames++;const now=performance.now();
+  if(now-fpsLast>500){$("sFps").textContent=Math.round(frames*1000/(now-fpsLast));frames=0;fpsLast=now;}
+}
+
+// ── 컨트롤 ──
+async function setAnimal(a){
+  animal=a;await ensureAnimal(a);showAnimal(a);
+  $("mDesc").textContent=METHOD_INFO[method].d(NAME_KO[a]);
+  for(const b of $("segAnimal").children)b.classList.toggle("on",b.dataset.v===a);
+  if(E[a])E[a].resetBlend();resetEma();
+}
+function setMethod(m){
+  method=m;const a=NAME_KO[animal];
+  $("mTitle").textContent=METHOD_INFO[m].t;$("mDesc").textContent=METHOD_INFO[m].d(a);
+  for(const b of $("segMethod").children)b.classList.toggle("on",b.dataset.v===m);
+  if(E[animal])E[animal].resetBlend();resetEma();
+}
+$("segAnimal").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setAnimal(b.dataset.v);});
+$("segMethod").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setMethod(b.dataset.v);});
+
+async function startCam(){
+  $("modePill").textContent="모델 로딩…";
+  try{
+    if(!landmarker){
+      const { HandLandmarker, FilesetResolver }=await import("https://unpkg.com/@mediapipe/tasks-vision@0.10.14");
+      const fs=await FilesetResolver.forVisionTasks("https://unpkg.com/@mediapipe/tasks-vision@0.10.14/wasm");
+      landmarker=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});
+    }
+    $("modePill").textContent="카메라 권한…";
+    video=document.createElement("video");video.autoplay=true;video.playsInline=true;
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:300,height:225}});
+    await video.play();
+    source="cam";running=true;$("modePill").textContent="● 웹캠";lastT=-1;requestAnimationFrame(loop);
+  }catch(e){$("modePill").textContent="실패";alert("카메라/모델 로드 실패: "+e.message+"\nSIM 모드로 먼저 확인해 보세요.");}
+}
+function startSim(){source="sim";running=true;$("modePill").textContent="● SIM";requestAnimationFrame(loop);}
+function stop(){running=false;$("modePill").textContent="정지";if(video&&video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null;}}
+
+$("btnCam").addEventListener("click",startCam);
+$("btnSim").addEventListener("click",startSim);
+$("btnStop").addEventListener("click",stop);
+
+// ── init ──
+(async()=>{
+  await setAnimal("spider");setMethod("direct");
+  if(AUTO)startSim();   // ?auto → SIM 자동 시작 (무인 검증)
+})();
+</script>
+</body>
+</html>
