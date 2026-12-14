@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>손→거미 제어 방식 사용자 평가</title>
+<style>
+  :root{--bg:#0f1216;--panel:#171b21;--line:#272c34;--fg:#e8eaed;--mut:#9aa2ab;--accent:#5fd38a;--accent2:#6fa8e6;--warn:#e8a93b;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,"Malgun Gothic",sans-serif;line-height:1.5;}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px;}
+  h1{font-size:1.2rem;margin:0 0 4px;}
+  h2{font-size:1.05rem;margin:0 0 10px;}
+  .sub{color:var(--mut);font-size:.86rem;margin:0 0 16px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px;}
+  label.cx{display:flex;gap:9px;align-items:flex-start;font-size:.9rem;cursor:pointer;margin:12px 0;}
+  input[type=text],input[type=number]{background:#0a0d11;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:9px 12px;font-size:.95rem;width:160px;}
+  textarea{background:#0a0d11;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:10px 12px;font-size:.9rem;width:100%;min-height:72px;resize:vertical;}
+  select{background:#0a0d11;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:8px 10px;font-size:.92rem;}
+  button.act{background:var(--accent2);color:#04131f;border:0;border-radius:10px;padding:11px 22px;font-size:.98rem;font-weight:700;cursor:pointer;}
+  button.act:disabled{background:#2a3038;color:#5b636d;cursor:not-allowed;}
+  button.big{background:var(--accent);color:#06240f;padding:13px 26px;font-size:1.02rem;}
+  .screen{display:none;}
+  .screen.on{display:block;}
+  .stage{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;}
+  .avbox{position:relative;background:#0a0d11;border:1px solid var(--line);border-radius:12px;flex:1 1 520px;min-height:440px;display:flex;align-items:center;justify-content:center;}
+  .avbox canvas{display:block;border-radius:12px;}
+  .camwrap{flex:0 0 220px;}
+  #cam{transform:scaleX(-1);border-radius:10px;background:#000;width:220px;display:block;border:1px solid var(--line);}
+  .camstat{font-size:.82rem;color:var(--mut);margin-top:8px;}
+  .camstat b{color:var(--accent);}
+  .camstat b.bad{color:var(--warn);}
+  .timer{font-size:2rem;font-weight:800;color:var(--accent);letter-spacing:1px;}
+  .likert{margin:18px 0;padding-bottom:16px;border-bottom:1px solid var(--line);}
+  .likert:last-of-type{border-bottom:0;}
+  .likert .q{font-size:.96rem;margin-bottom:10px;}
+  .scale{display:flex;justify-content:space-between;gap:4px;}
+  .scale .opt{flex:1;text-align:center;}
+  .scale .opt input{display:none;}
+  .scale .opt label{display:block;border:1px solid var(--line);border-radius:8px;padding:10px 0;cursor:pointer;font-size:.95rem;font-weight:600;color:var(--mut);transition:.1s;}
+  .scale .opt input:checked+label{background:var(--accent);color:#06240f;border-color:var(--accent);}
+  .ends{display:flex;justify-content:space-between;font-size:.74rem;color:var(--mut);margin-top:5px;}
+  .pill{display:inline-block;font-size:.76rem;background:#1b2430;color:var(--accent2);border-radius:999px;padding:3px 11px;margin-left:6px;}
+  .rank-row{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:.92rem;}
+  .note{color:var(--mut);font-size:.82rem;margin-top:12px;}
+  ul{margin:8px 0;padding-left:20px;font-size:.9rem;color:var(--mut);}
+  ul li{margin:4px 0;}
+  .prog{font-size:.8rem;color:var(--mut);margin-bottom:8px;}
+  a{color:var(--accent2);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>손으로 거미 움직이기 — 제어 방식 사용자 평가 🖐️→🕷️</h1>
+  <p class="sub">웹캠으로 손을 움직여 거미를 직접 조작해 보고, 방식마다 느낌을 평가합니다. 약 7~10분. 영상은 <b>브라우저 안에서만</b> 처리되며 저장·전송되지 않습니다.</p>
+
+  <!-- ① 시작 -->
+  <section class="screen on" id="scIntro">
+    <div class="card">
+      <h2>시작하기</h2>
+      <p style="font-size:.92rem">세 가지 제어 방식(이름은 숨겨져 <b>방식 A·B·C</b>로 표시됩니다)을 순서대로 직접 체험한 뒤, 각 방식을 평가하고 마지막에 선호 순위를 매깁니다.</p>
+      <div style="margin:16px 0">
+        <span style="font-size:.9rem">참가자 번호</span><br>
+        <input type="number" id="pid" min="1" placeholder="예: 1" style="margin-top:6px"> <span class="note">진행자가 알려준 번호를 입력하세요(순서 배정에 사용).</span>
+      </div>
+      <label class="cx"><input type="checkbox" id="consent"><span>영상이 저장·전송되지 않으며 평가 결과(점수)만 CSV로 수집된다는 점을 이해했고, 참여에 동의합니다.</span></label>
+      <button class="act big" id="btnStart" disabled>시작</button>
+    </div>
+    <div class="card">
+      <h2>준비물 · 안내</h2>
+      <ul>
+        <li>데스크톱 크롬(최신) + 웹캠을 권장합니다.</li>
+        <li>밝은 곳에서 <b>양손</b>이 카메라에 모두 보이도록 앉아 주세요(거미는 양손으로 조작).</li>
+        <li>카메라 권한을 "허용"해 주세요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ② 사전 점검 -->
+  <section class="screen" id="scCheck">
+    <div class="card">
+      <h2>사전 점검 — 양손 인식 확인</h2>
+      <p style="font-size:.9rem">아래 버튼으로 웹캠을 켜고, 양손이 모두 인식되는지 확인하세요.</p>
+      <div class="stage" style="margin-top:12px">
+        <div class="camwrap">
+          <canvas id="cam" width="300" height="225"></canvas>
+          <div class="camstat">인식된 손: <b id="hc" class="bad">0</b> / 2</div>
+        </div>
+        <div style="flex:1 1 300px">
+          <button class="act" id="btnCam">📷 웹캠 시작</button>
+          <p class="note" id="checkMsg">웹캠을 켜면 손 골격이 표시됩니다. 양손(2)이 안정적으로 인식되면 체험을 시작하세요.</p>
+          <button class="act big" id="btnBeginTrials" disabled style="margin-top:14px">체험 시작 →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 체험 -->
+  <section class="screen" id="scExp">
+    <div class="prog" id="expProg">방식 A · 1/3</div>
+    <h2 id="expTitle">방식 A 체험</h2>
+    <p class="sub">손을 자유롭게 움직여 거미가 어떻게 반응하는지 충분히 느껴 보세요. 최소 20초 체험 후 평가로 넘어갈 수 있습니다.</p>
+    <div class="stage">
+      <div class="avbox" id="avbox"><span id="avLoading" style="color:var(--mut);font-size:.85rem">아바타 로딩 중…</span></div>
+      <div class="camwrap">
+        <canvas id="cam2" width="220" height="165" style="transform:scaleX(-1);border-radius:10px;background:#000;width:220px;border:1px solid var(--line)"></canvas>
+        <div class="camstat">인식된 손: <b id="hc2">0</b> / 2</div>
+        <div style="margin-top:16px" class="timer" id="expTimer">0s</div>
+        <button class="act big" id="btnToRate" disabled style="margin-top:12px">이 방식 평가하기 →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ④ 방식별 평가 -->
+  <section class="screen" id="scRate">
+    <div class="prog" id="rateProg">방식 A · 1/3</div>
+    <h2 id="rateTitle">방식 A 평가</h2>
+    <p class="sub">방금 체험한 방식에 대해 솔직하게 응답해 주세요. (1 = 전혀 아니다 … 7 = 매우 그렇다)</p>
+    <div class="card" id="likertBox"></div>
+    <button class="act big" id="btnRateNext" disabled>다음 →</button>
+  </section>
+
+  <!-- ⑤ 종합 (순위 + 의견) -->
+  <section class="screen" id="scFinal">
+    <h2>종합 평가</h2>
+    <div class="card">
+      <p style="font-size:.95rem">세 방식을 선호하는 순서대로 정해 주세요.</p>
+      <div class="rank-row"><b style="color:var(--accent)">1위 (가장 좋음)</b> <select class="rankSel" data-r="1"></select></div>
+      <div class="rank-row"><b>2위</b> <select class="rankSel" data-r="2"></select></div>
+      <div class="rank-row"><b style="color:var(--mut)">3위 (가장 아쉬움)</b> <select class="rankSel" data-r="3"></select></div>
+      <p class="note" id="rankMsg"></p>
+    </div>
+    <div class="card">
+      <p style="font-size:.95rem">자유 의견 <span class="pill">선택</span></p>
+      <textarea id="comment" placeholder="느낀 점, 불편했던 점, 가장 좋았던 방식의 이유 등 (선택)"></textarea>
+    </div>
+    <button class="act big" id="btnFinish" disabled>제출하고 결과 저장 →</button>
+  </section>
+
+  <!-- ⑥ 완료 -->
+  <section class="screen" id="scDone">
+    <div class="card">
+      <h2>참여해 주셔서 감사합니다! 🎉</h2>
+      <p style="font-size:.95rem">결과 CSV 파일이 자동으로 다운로드됩니다. 다운로드되지 않으면 아래 버튼을 눌러 주세요.</p>
+      <button class="act big" id="btnCsv">📥 결과 CSV 다시 받기</button>
+      <p class="note" id="doneMsg"></p>
+      <p class="note">다운로드된 파일을 진행자에게 전달해 주세요.</p>
+    </div>
+  </section>
+</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import { createEngine, computeDOF } from "./engine.js";
+import { createAvatar3D } from "./avatar3d.js";
+
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+const SIM=params.has("sim");                 // ?sim → 웹캠 대신 합성 손(테스트용)
+const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+
+// ── 실험 설계 ──
+// 3! = 6 라틴스퀘어(모든 순열) — N=6에 1:1. 참가자번호로 순서 배정.
+const ORDERS=[
+  ["direct","keyframe","blend"],
+  ["direct","blend","keyframe"],
+  ["keyframe","direct","blend"],
+  ["keyframe","blend","direct"],
+  ["blend","direct","keyframe"],
+  ["blend","keyframe","direct"],
+];
+const SLOT=["A","B","C"];
+const ITEMS=[
+  {k:"natural", q:"이 방식의 거미 움직임은 자연스러웠다"},
+  {k:"lifelike",q:"살아있는 생물처럼 느껴졌다"},
+  {k:"smooth",  q:"움직임이 부드러웠다 (끊기지 않았다)"},
+  {k:"control", q:"내가 의도한 대로 조작하기 쉬웠다"},
+  {k:"embody",  q:"거미가 내 몸(손)의 연장처럼 느껴졌다"},
+];
+const MIN_EXP_SEC=params.has("fast")?3:20;   // ?fast=테스트용 단축
+
+// ── 상태 ──
+let participant="", order=[], orderIdx=0, trial=0;
+const responses=[];            // [{slot,method,natural,...}]
+let ranking={};                // method → rank(1..3)
+let comment="";
+let eng=null, av=null;         // 거미 엔진·아바타
+let landmarker=null, video=null, running=false, controlActive=false, curMethod=null;
+let lastT=-1, simT=0, expStart=0;
+
+const cam=$("cam"), cc=cam.getContext("2d");
+const cam2=$("cam2"), cc2=cam2.getContext("2d");
+
+// ── 2단계 EMA (demo/study 동일) ──
+const EMA_ALPHA=0.7, EMA_OVR={wrist_flex:0.25,wrist_rot:0.20,thumb_abd:0.35}, JOINTS_EMA=0.35;
+let dofEma={}, jointsEma={};
+function resetEma(){dofEma={};jointsEma={};}
+function smoothDOF(side,raw){const prev=dofEma[side],sm={};for(const k in raw){const a=EMA_OVR[k]??EMA_ALPHA;sm[k]=a*raw[k]+(1-a)*(prev?(prev[k]??raw[k]):raw[k]);}dofEma[side]=sm;return sm;}
+function smoothJoints(j){const out={};for(const k in j){out[k]=JOINTS_EMA*j[k]+(1-JOINTS_EMA)*(k in jointsEma?jointsEma[k]:j[k]);jointsEma[k]=out[k];}return out;}
+
+function showScreen(id){for(const s of document.querySelectorAll(".screen"))s.classList.toggle("on",s.id===id);window.scrollTo(0,0);}
+
+// ── 거미 로딩 ──
+async function ensureSpider(){
+  if(eng&&av)return;
+  const [mapping,skeleton,poses,bone]=await Promise.all([
+    fetch("data/spider_mapping.json").then(r=>r.json()),
+    fetch("data/spider.json").then(r=>r.json()),
+    fetch("data/spider_poses.json").then(r=>r.json()),
+    fetch("data/bone_map_spider.json").then(r=>r.json())]);
+  eng=createEngine({mapping,skeleton,poses,bone},{temperature:4.0});
+  const cv=document.createElement("canvas");cv.width=520;cv.height=440;
+  $("avbox").appendChild(cv);
+  av=await createAvatar3D(cv,"spider",{tint:0x5fd38a});
+  const ld=$("avLoading");if(ld)ld.remove();
+}
+
+// ── 합성 손(SIM, 테스트) ──
+function simHands(){
+  simT+=0.05;const tt=simT;
+  const mk=ph=>{const d={},f=x=>(Math.sin(x)*0.5+0.5);
+    d.index_mcp=f(tt+ph)*90;d.middle_mcp=f(tt+ph+0.5)*90;d.ring_mcp=f(tt+ph+1)*90;d.pinky_mcp=f(tt+ph+1.5)*80;
+    d.index_pip=f(tt+ph)*110;d.middle_pip=f(tt+ph+0.5)*110;
+    d.wrist_flex=Math.sin(tt*0.7+ph)*50;d.wrist_rot=Math.sin(tt*0.5+ph)*60;return d;};
+  return {hands:{left:mk(0),right:mk(3.14)},count:2};
+}
+function camHands(ctx,w,h){
+  if(video.currentTime===lastT)return null; lastT=video.currentTime;
+  const res=landmarker.detectForVideo(video,performance.now());
+  ctx.clearRect(0,0,w,h);ctx.drawImage(video,0,0,w,h);
+  const hands={};
+  if(res.landmarks)for(let i=0;i<res.landmarks.length;i++){
+    const lm=res.landmarks[i],wl=res.worldLandmarks[i];
+    const side=(res.handedness[i][0].categoryName||"Right").toLowerCase();
+    ctx.strokeStyle=side==="left"?"#5fd38a":"#6fa8e6";ctx.lineWidth=2;
+    for(const[a,b]of CONN){ctx.beginPath();ctx.moveTo(lm[a].x*w,lm[a].y*h);ctx.lineTo(lm[b].x*w,lm[b].y*h);ctx.stroke();}
+    hands[side]=smoothDOF(side,computeDOF(wl,lm));
+  }
+  return {hands,count:Object.keys(hands).length};
+}
+
+function loop(){
+  if(!running)return;
+  requestAnimationFrame(loop);
+  // 체험 화면이면 큰 캔버스(cam2), 점검 화면이면 작은 캔버스(cam)에 미리보기
+  const onExp=$("scExp").classList.contains("on");
+  const ctx=onExp?cc2:cc, cv=onExp?cam2:cam;
+  const got = SIM ? simHands() : camHands(ctx,cv.width,cv.height);
+  if(SIM){ctx.fillStyle="#111";ctx.fillRect(0,0,cv.width,cv.height);ctx.fillStyle="#5fd38a";ctx.font="13px sans-serif";ctx.fillText("SIM (테스트)",10,20);}
+  if(!got)return;
+  const {hands,count}=got;
+  (onExp?$("hc2"):$("hc")).textContent=count;
+  if(!onExp){const b=$("hc");b.classList.toggle("bad",count<2);if(count>=2){$("btnBeginTrials").disabled=false;$("checkMsg").textContent="양손 인식 완료! 체험을 시작하세요.";}}
+
+  if(controlActive&&eng&&av){
+    let joints;
+    if(curMethod==="direct")joints=eng.transformDirect(hands,eng.refA);
+    else if(curMethod==="keyframe")joints=eng.transformKeyframe(hands);
+    else joints=eng.transformBlend(hands);
+    joints=smoothJoints(joints);
+    if(curMethod==="blend"&&av.hasWalkClip){const bs=eng.blendState();av.setAnimPhase(bs.anim,bs.frac);}
+    else av.setJoints(joints);
+    // 타이머
+    const el=(performance.now()-expStart)/1000;
+    $("expTimer").textContent=Math.floor(el)+"s";
+    if(el>=MIN_EXP_SEC)$("btnToRate").disabled=false;
+  }
+}
+
+// ── 웹캠 ──
+async function startCam(){
+  $("checkMsg").textContent="모델 로딩 중…";
+  try{
+    if(!landmarker){
+      const { HandLandmarker, FilesetResolver }=await import("https://unpkg.com/@mediapipe/tasks-vision@0.10.14");
+      const fs=await FilesetResolver.forVisionTasks("https://unpkg.com/@mediapipe/tasks-vision@0.10.14/wasm");
+      landmarker=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});
+    }
+    $("checkMsg").textContent="카메라 권한을 허용해 주세요…";
+    video=document.createElement("video");video.autoplay=true;video.playsInline=true;
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:300,height:225}});
+    await video.play();
+    running=true;lastT=-1;$("checkMsg").textContent="양손(2)이 인식되면 체험을 시작하세요.";requestAnimationFrame(loop);
+  }catch(e){$("checkMsg").textContent="카메라/모델 로드 실패: "+e.message;alert("카메라를 열 수 없습니다. 권한을 확인하세요.\n"+e.message);}
+}
+
+// ── 흐름 ──
+$("pid").addEventListener("input",refreshStart);
+$("consent").addEventListener("change",refreshStart);
+function refreshStart(){$("btnStart").disabled=!($("consent").checked && $("pid").value.trim()!=="");}
+
+$("btnStart").addEventListener("click",async()=>{
+  participant=$("pid").value.trim();
+  const n=parseInt(participant,10);
+  orderIdx=(Number.isFinite(n)&&n>0)?((n-1)%6):Math.floor(Math.random()*6);
+  order=ORDERS[orderIdx];
+  await ensureSpider();
+  showScreen("scCheck");
+  if(SIM){running=true;$("btnBeginTrials").disabled=false;requestAnimationFrame(loop);}  // 테스트: 바로 가능
+});
+
+$("btnCam").addEventListener("click",startCam);
+$("btnBeginTrials").addEventListener("click",()=>{trial=0;startTrial();});
+
+function startTrial(){
+  curMethod=order[trial];
+  $("expProg").textContent=`방식 ${SLOT[trial]} · ${trial+1}/3`;
+  $("expTitle").textContent=`방식 ${SLOT[trial]} 체험`;
+  $("expTimer").textContent="0s";$("btnToRate").disabled=true;
+  resetEma();if(eng)eng.resetBlend();
+  controlActive=true;expStart=performance.now();
+  showScreen("scExp");
+}
+
+$("btnToRate").addEventListener("click",()=>{
+  controlActive=false;buildLikert();showScreen("scRate");
+});
+
+function buildLikert(){
+  $("rateProg").textContent=`방식 ${SLOT[trial]} · ${trial+1}/3`;
+  $("rateTitle").textContent=`방식 ${SLOT[trial]} 평가`;
+  const box=$("likertBox");box.innerHTML="";
+  for(const it of ITEMS){
+    const d=document.createElement("div");d.className="likert";
+    let opts="";for(let v=1;v<=7;v++)opts+=`<span class="opt"><input type="radio" name="${it.k}" id="${it.k}_${v}" value="${v}"><label for="${it.k}_${v}">${v}</label></span>`;
+    d.innerHTML=`<div class="q">${it.q}</div><div class="scale">${opts}</div><div class="ends"><span>1 전혀 아니다</span><span>7 매우 그렇다</span></div>`;
+    box.appendChild(d);
+  }
+  box.addEventListener("change",checkRate);
+  $("btnRateNext").disabled=true;
+}
+function checkRate(){
+  const done=ITEMS.every(it=>box_checked(it.k));
+  $("btnRateNext").disabled=!done;
+}
+function box_checked(name){return !!document.querySelector(`input[name="${name}"]:checked`);}
+
+$("btnRateNext").addEventListener("click",()=>{
+  const r={slot:SLOT[trial],method:curMethod};
+  for(const it of ITEMS)r[it.k]=+document.querySelector(`input[name="${it.k}"]:checked`).value;
+  responses.push(r);
+  trial++;
+  if(trial<3)startTrial();
+  else buildFinal();
+});
+
+function buildFinal(){
+  // 순위 셀렉트 채우기: 슬롯 라벨로 선택(방식명 숨김 유지)
+  for(const sel of document.querySelectorAll(".rankSel")){
+    sel.innerHTML=`<option value="">— 선택 —</option>`+responses.map(r=>`<option value="${r.method}">방식 ${r.slot}</option>`).join("");
+    sel.addEventListener("change",checkRank);
+  }
+  showScreen("scFinal");
+}
+function checkRank(){
+  const vals=[...document.querySelectorAll(".rankSel")].map(s=>s.value);
+  const filled=vals.every(v=>v!=="");
+  const uniq=new Set(vals).size===vals.length;
+  if(filled&&!uniq){$("rankMsg").textContent="⚠ 서로 다른 방식을 골라 주세요(중복 불가).";$("btnFinish").disabled=true;return;}
+  $("rankMsg").textContent="";$("btnFinish").disabled=!filled;
+}
+
+$("btnFinish").addEventListener("click",()=>{
+  ranking={};
+  for(const sel of document.querySelectorAll(".rankSel"))ranking[sel.value]=+sel.dataset.r;
+  comment=$("comment").value.replace(/[\r\n]+/g," ").trim();
+  if(running){running=false;if(video&&video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null;}}
+  downloadCSV();
+  showScreen("scDone");
+});
+$("btnCsv").addEventListener("click",downloadCSV);
+
+function csvCell(v){const s=String(v??"");return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+function downloadCSV(){
+  const ts=new Date().toISOString();
+  const orderCode=order.map(m=>m[0].toUpperCase()).join("");
+  const head=["participant_id","timestamp","order_code","slot","method","natural","lifelike","smooth","control","embody","pref_rank","comment"];
+  const rows=[head.join(",")];
+  for(const r of responses){
+    rows.push([participant,ts,orderCode,r.slot,r.method,r.natural,r.lifelike,r.smooth,r.control,r.embody,ranking[r.method]??"",comment].map(csvCell).join(","));
+  }
+  const blob=new Blob(["﻿"+rows.join("\r\n")],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;
+  a.download=`handanimal_p${participant||"x"}_${ts.replace(/[:.]/g,"-")}.csv`;
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  $("doneMsg").textContent="파일명: "+a.download;
+}
+</script>
+</body>
+</html>
